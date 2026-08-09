@@ -1,4 +1,5 @@
 import pandas as pd
+import cohort_helpers
 
 age_by_ct_data = {
     1981 : pd.DataFrame(), 
@@ -11,11 +12,10 @@ age_by_ct_data = {
     2021 : pd.DataFrame()
 }
 
-# TODO: Process csv's directly from UofT census analyzer, regex column names to standardize
+# TODO: Process csv's directly from UofT census analyzer, regex column names to standardize. Clip CTs to CMA boundaries at the time.
 
 # Step 1: Clean up ctuid naming conventions, rename columns with cohort names
 for year in age_by_ct_data:
-    fname = "data/age-by-ct/" + str(year) + ".csv"
     fname = "data/age-by-ct/" + str(year) + ".csv"
     df = pd.read_csv(fname, dtype={'ct_name' : 'str', 'ctuid' : 'str', 'cma_number' : 'str'})
 
@@ -30,24 +30,21 @@ for year in age_by_ct_data:
             processed_df['ctuid'] = df['cma_number'] + df['ct_name']
     processed_df['pop_total'] = df['pop_total']
 
-    # rename columns with cohort names
-    floor_ages = range(0,100,5)
-    cieling_ages = [x + 4 for x in floor_ages]
-    cieling_birth_years = [year - x for x in floor_ages]
-    floor_birth_years = [x - 4 for x in cieling_birth_years]
-
-    for cohort in range(len(floor_ages)):
-        og_col = "pop_" + str(floor_ages[cohort]) + "_" + str(cieling_ages[cohort])
+    # Rename columns with cohort names
+    cohort_list = cohort_helpers.get_cohort_lists(year)
+    age_list = cohort_helpers.get_age_list()
+    for i in range(len(cohort_list)):
+        og_col = "pop_" + age_list[i]
 
         if og_col not in df.columns:
-            f_col = "pop_f_" + str(floor_ages[cohort]) + "_" + str(cieling_ages[cohort])
-            m_col = "pop_m_" + str(floor_ages[cohort]) + "_" + str(cieling_ages[cohort])
+            f_col = "pop_f_" + age_list[i]
+            m_col = "pop_m_" + age_list[i]
             if f_col in df.columns:
                 processed_df[og_col] = df[f_col] + df[m_col]
         else:
             processed_df[og_col] = df[og_col]
 
-        cohort_colname = "c_" + str(floor_birth_years[cohort]) + "_" + str(cieling_birth_years[cohort]) + "_in_" + str(year)
+        cohort_colname = "c_" + cohort_list[i] + "_in_" + str(year)
         processed_df.rename(columns={og_col : cohort_colname}, inplace=True, errors='ignore')
     age_by_ct_data[year] = processed_df
 
@@ -73,7 +70,7 @@ for year in age_by_ct_data:
         og_cols = age_by_ct_data[year].columns.drop('ctuid').to_list()
         merged_df = pd.merge(left= age_by_ct_data[year],
                             right= crosswalk_table,
-                            how="left",
+                            how="left",                 # use the CTs in the Toronto CMA in that year, not every single one
                             left_on="ctuid",
                             right_on="source_ctuid")
         for col in og_cols:
@@ -88,11 +85,9 @@ for year in age_by_ct_data:
         adjusted_df = adjusted_df.set_index('ctuid_2021')
         adjusted_age_by_ct_data[year] = adjusted_df
 
-# Step 3: Select only the Toronto CMA (the boundaries changed over time, so previous steps use all Ontario CTs)
-
 # Step 4: Save to CSV 
 for year in adjusted_age_by_ct_data:
-    output_fname = './data/output/age-by-ct/' + str(year) + '.csv'
+    output_fname = './data/output/adjusted-age-by-ct/' + str(year) + '.csv'
     adjusted_age_by_ct_data[year].to_csv(output_fname)
 
     
