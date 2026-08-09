@@ -59,24 +59,24 @@ for year in age_by_ct_data:
     output_fname = './data/output/age-by-ct/' + year + '.csv'
     processed_df.to_csv(output_fname)
 
-# # reorganize data by cohort - do once adjusted by crosswalk tables
-# floor_ages = range(0,100,5)
-# cieling_ages = [x + 4 for x in floor_ages]
-# cieling_birth_years = [2021 - x for x in floor_ages]
-# floor_birth_years = [x - 4 for x in cieling_birth_years]
+# reorganize data by cohort - do once adjusted by crosswalk tables
+floor_ages = range(0,100,5)
+cieling_ages = [x + 4 for x in floor_ages]
+cieling_birth_years = [2021 - x for x in floor_ages]
+floor_birth_years = [x - 4 for x in cieling_birth_years]
 
-# cohort_counts = {}
-# cohort_proportions = {}
-# cohort_proportions_of_cts = {}
+cohort_counts = {}
+cohort_proportions = {}
+cohort_proportions_of_cts = {}
 
-# for cohort in range(len(floor_ages)):
-#     count_colname = "cohort_" + str(floor_birth_years[cohort]) + "_" + str(cieling_birth_years[cohort])
-#     cohort_prop_colname = "prop_of_" + cohort_colname + "_in_ct"
-#     ct_prop_colname = "prop_of_ct_is" + cohort_colname
-#     cohort_count_df = pd.DataFrame()
-#     cohort_proportion_df = pd.DataFrame()
-#     cohort_proportion_of_ct_df = pd.DataFrame()
-#     for year in age_by_ct_data:
-#         census_df = age_by_ct_data[year]
-#         if count_colname in census_df:
-            
+for cohort in range(len(floor_ages)):
+    count_colname = "cohort_" + str(floor_birth_years[cohort]) + "_" + str(cieling_birth_years[cohort])
+    cohort_prop_colname = "prop_of_" + cohort_colname + "_in_ct"
+    ct_prop_colname = "prop_of_ct_is" + cohort_colname
+    cohort_count_df = pd.DataFrame()
+    cohort_proportion_df = pd.DataFrame()
+    cohort_proportion_of_ct_df = pd.DataFrame()
+    for year in age_by_ct_data:
+        census_df = age_by_ct_data[year]
+        if count_colname in census_df:
+            print('hi')
