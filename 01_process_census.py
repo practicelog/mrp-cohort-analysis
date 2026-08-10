@@ -7,6 +7,7 @@ age_by_ct_data = {
     1991 : pd.DataFrame(), 
     1996 : pd.DataFrame(), 
     2001 : pd.DataFrame(), 
+    2006 : pd.DataFrame(), 
     2011 : pd.DataFrame(), 
     2016 : pd.DataFrame(), 
     2021 : pd.DataFrame()
@@ -31,22 +32,23 @@ for year in age_by_ct_data:
     processed_df['pop_total'] = df['pop_total']
 
     # Rename columns with cohort names
-    cohort_list = cohort_helpers.get_cohort_lists(year)
-    age_list = cohort_helpers.get_age_list()
-    for i in range(len(cohort_list)):
-        og_col = "pop_" + age_list[i]
+    age_dict, cohort_dict = cohort_helpers.get_age_and_cohort_dictionaries(year)
+    for age_group in age_dict:
+        og_col = "pop_" + age_group
 
         if og_col not in df.columns:
-            f_col = "pop_f_" + age_list[i]
-            m_col = "pop_m_" + age_list[i]
+            f_col = "pop_f_" + age_group
+            m_col = "pop_m_" + age_group
             if f_col in df.columns:
                 processed_df[og_col] = df[f_col] + df[m_col]
         else:
             processed_df[og_col] = df[og_col]
 
-        cohort_colname = "c_" + cohort_list[i] + "_in_" + str(year)
+        cohort_colname = "c_" + age_dict[age_group] + "_in_" + str(year)
         processed_df.rename(columns={og_col : cohort_colname}, inplace=True, errors='ignore')
     age_by_ct_data[year] = processed_df
+    fname = 'data/output/unadjusted-age-by-ct/' + str(year) + ".csv"
+    processed_df.to_csv(fname)
 
 # Step 2: Adjust counts by crosswalk tables to convert historical CTs to 2021
 adjusted_age_by_ct_data = {
@@ -55,6 +57,7 @@ adjusted_age_by_ct_data = {
     1991 : pd.DataFrame(), 
     1996 : pd.DataFrame(), 
     2001 : pd.DataFrame(), 
+    2006 : pd.DataFrame(), 
     2011 : pd.DataFrame(), 
     2016 : pd.DataFrame(), 
     2021 : pd.DataFrame()
@@ -83,6 +86,7 @@ for year in age_by_ct_data:
     else:
         adjusted_df = age_by_ct_data[year].rename(columns={"ctuid": "ctuid_2021"})
         adjusted_df = adjusted_df.set_index('ctuid_2021')
+        adjusted_df = adjusted_df.drop(['5350000.00'])
         adjusted_age_by_ct_data[year] = adjusted_df
 
 # Step 4: Save to CSV 
