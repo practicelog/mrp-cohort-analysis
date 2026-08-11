@@ -24,34 +24,23 @@ toronto_cma = all_cma[all_cma['CMAUID'] == '535']
 # # plt.show()
 # plt.clf()
 
-# clip geographies to the Toronto CMA
+# clip geographies to the Toronto CMA and save in dictionary as geo : gdf
 toronto_geos = {}               # create collector for toronto cma clipped boundary files
 for geo in geography_fnames:    # iterate through each geography level
     gdf = get_shp(geo)                                          # read file
     toronto_gdf = gdf.clip(toronto_cma)                         # clip to toronto cma boundary
     toronto_geos[geo] = toronto_gdf                             # collect in dictionary
 
-    # geo_clipped_fname = boundary_file_folder + geo + ".gpkg"    # save to file
-    # toronto_gdf.to_file(geo_clipped_fname, driver='GPKG')
-    
-    # toronto_gdf.plot()                                  # plot this geography's boundaries
-    # plt.title(geo)
-    # geo_map_fname = boundary_file_folder + geo + ".png" # save map to file
-    # plt.savefig(geo_map_fname)
-
-# create lookup tables between census tracts and higher-level geographies
+# create and save lookup tables between census tracts and higher-level geographies
 for geo in toronto_geos:
     if (geo != 'ct' and geo != 'cma'):
+        # spatially join census tracts on the higher-level geography
         intersections = gpd.overlay(toronto_geos['ct'], toronto_geos[geo], keep_geom_type=False)
-        intersections['area'] = intersections.geometry.area
-        intersections = intersections.sort_values(by='area')
-        intersections = intersections.drop_duplicates(subset='CTUID',   # FEDERAL ELECTORAL DISTRICTS NOT WORKING
-                                                      keep='last')
-    
-        # lookup_table = toronto_geos['ct'].sjoin(toronto_geos[geo], how='left', predicate='intersects')
-        # None, 'overlaps', 'contains_properly', 'dwithin', 'covered_by', 'crosses', 'covers', 'contains', 'touches', 'within', 'intersects'
-        geo_colname = geo.upper() + 'NAME'
-        base = intersections.plot(column=geo_colname, 
+        geo_name_col = geo.upper() + 'NAME'
+        geo_id_col = geo.upper() + 'UID'
+
+        # plot the relationship
+        base = intersections.plot(column=geo_name_col, 
                           legend=True,
                           legend_kwds={"loc": "center left", 
                                        "bbox_to_anchor": (1, 0.5)
@@ -62,3 +51,8 @@ for geo in toronto_geos:
         plt.title(geo_title)
         plt_fname = boundary_file_folder + geo + '_ct_ref.png'
         plt.savefig(plt_fname)
+
+        # save the lookup table
+        lookup_table = intersections[['CTUID', geo_id_col, geo_name_col]]
+        lookup_table_fname = 'data/ct-lookup-tables/ct_' + geo + "_lookup_table.csv"
+        lookup_table.to_csv(lookup_table_fname)
