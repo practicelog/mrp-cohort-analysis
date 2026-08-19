@@ -8,8 +8,6 @@ import matplotlib.animation as animation
 import folium
 import branca.colormap as cm
 
-# TODO: change dictionaries to lists and collectors
-
 # Step 1: Read adjusted cohort counts by census tract
 adjusted_ct_data = {
     1981 : pd.DataFrame(), 
@@ -24,9 +22,8 @@ adjusted_ct_data = {
 }
 
 for cohort in adjusted_ct_data:
-    fname = './data/output/adjusted-age-by-ct/' + str(cohort) + '.csv'
-    adjusted_ct_data[cohort] = pd.read_csv(fname, dtype={'ctuid_2021' : 'str'})
-    # adjusted_ct_data[cohort] = pd.read_csv(fname, index_col='ctuid_2021')
+    adjusted_ct_data_fname = './data/output/adjusted-age-by-ct/' + str(cohort) + '.csv'
+    adjusted_ct_data[cohort] = pd.read_csv(adjusted_ct_data_fname, dtype={'ctuid_2021' : 'str'})
 
 all_data = pd.DataFrame(columns=['census_year', 'cohort', 'ctuid_2021', 'statistic'])
 for year in adjusted_ct_data:
@@ -47,7 +44,7 @@ for year in adjusted_ct_data:
     all_data = pd.concat([all_data, pop_total_counts])
 
 
-# all_data.to_csv('data/output/all_adjusted_ct_cohort_counts.csv')
+all_data.to_csv('data/output/all_adjusted_ct_cohort_counts.csv')
 
 all_data = all_data.set_index(['census_year', 'cohort', 'ctuid_2021'])
 
@@ -58,7 +55,8 @@ people_in_cma = all_data.drop("all_cohorts", level='cohort', axis=0).groupby(lev
 location_quotients = (all_data / cohort_in_cma) / (people_in_ct / people_in_cma)
 location_quotients = location_quotients.drop("all_cohorts", level='cohort', axis=0)
 
-# location_quotients.to_csv('data/output/ct_location_quotients.csv')
+location_quotients.to_csv('data/output/ct_location_quotients.csv')
+
 ct_boundaries = gpd.read_file('data/boundaries/ct.gpkg', dtype={'CTUID', 'str'})
 ct_boundaries = ct_boundaries.set_index('CTUID')
 

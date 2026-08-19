@@ -17,8 +17,8 @@ age_by_ct_data = {
 
 # Step 1: Clean up ctuid naming conventions, rename columns with cohort names
 for year in age_by_ct_data:
-    fname = "data/age-by-ct/" + str(year) + ".csv"
-    df = pd.read_csv(fname, dtype={'ct_name' : 'str', 'ctuid' : 'str', 'cma_number' : 'str'})
+    raw_data_fname = "data/age-by-ct/" + str(year) + ".csv"
+    df = pd.read_csv(raw_data_fname, dtype={'ct_name' : 'str', 'ctuid' : 'str', 'cma_number' : 'str'})
 
     # Clean up ctuid naming conventions
     processed_df = pd.DataFrame()
@@ -47,8 +47,8 @@ for year in age_by_ct_data:
         cohort_colname = "c_" + age_dict[age_group] + "_in_" + str(year)
         processed_df.rename(columns={og_col : cohort_colname}, inplace=True, errors='ignore')
     age_by_ct_data[year] = processed_df
-    fname = 'data/output/unadjusted-age-by-ct/' + str(year) + ".csv"
-    processed_df.to_csv(fname)
+    unadjusted_counts_fname = 'data/output/unadjusted-age-by-ct/' + str(year) + ".csv"
+    processed_df.to_csv(unadjusted_counts_fname)
 
 # Step 2: Adjust counts by crosswalk tables to convert historical CTs to 2021
 adjusted_age_by_ct_data = {
