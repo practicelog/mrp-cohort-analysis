@@ -10,10 +10,10 @@ import branca.colormap as cm
 import filename_helpers
 
 # Step 1: Read adjusted cohort counts by census tract into a collector table
-years = range(1981,2022, 5)
+
 all_data = pd.DataFrame(columns=['census_year', 'cohort', 'ctuid_2021', 'statistic'])   # collector table
 
-for year in years:
+for year in cohort_helpers.get_years_range():
     adjusted_ct_data_fname = filename_helpers.get_cohort_by_ct_adjusted_counts_fname(year)
     print("Reading adjusted census tract data from", adjusted_ct_data_fname)
     adjusted_ct_data = pd.read_csv(adjusted_ct_data_fname, dtype={'ctuid_2021' : 'str'})

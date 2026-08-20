@@ -1,3 +1,6 @@
+def get_2016_census_profile_fname():
+    return 'data/2016-census-profile/98-401-X2016043_eng_CSV/98-401-X2016043_English_CSV_data.csv'
+
 boundaries_folder = './data/boundaries/'
 geography_fnames = {
     'cd' : 'lcd_000a21a_e',     # census division
@@ -17,7 +20,7 @@ def get_ct_geo_lookup_table_fname(geo):
     return './data/ct-lookup-tables/ct_' + geo + "_lookup_table.csv"
 
 def get_age_by_ct_raw_fname(year):
-    return "./data/age-by-ct/" + str(year) + ".csv"
+    return "./data/age-by-ct-raw/" + str(year) + ".csv"
 
 def get_cohort_by_ct_unadjusted_counts_fname(year):
     return './data/output/cohort-by-ct-unadjusted/' + str(year) + ".csv"
@@ -28,6 +31,14 @@ def get_crosswalk_fname(year):
 def get_cohort_by_ct_adjusted_counts_fname(year):
     return './data/output/cohort-by-ct-adjusted/' + str(year) + '.csv'
 
+def get_merge_results_plot_fname():
+    return './data/output/cohort-by-ct-adjusted/merge_results.png'
+
+def get_merge_errors_data_fname():
+    return './data/output/cohort-by-ct-adjusted/merge_errors.csv'
+
+def get_merge_errors_map_fname():
+    return './data/output/cohort-by-ct-adjusted/merge_errors.html'
 def get_all_counts_data_fname():
     return 'data/output/all_adjusted_cohort_counts_ct.csv'
 
@@ -35,4 +46,4 @@ def get_stat_fname(stat_type, geo_label):
     return 'data/output/' + stat_type.lower().replace(' ', '-') + "/" + stat_type.lower().replace(' ', '_') + "_" + geo_label.lower().replace(" ", '_') + ".csv"
 
 def get_graph_fname(stat_type, geo_label, plot_type, cohort):
-    return 'data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/" + stat_type.lower().replace(' ', '_') + "_" + cohort + "_" + plot_type + ".png"
+    return 'data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/" + stat_type.lower().replace(' ', '_') + "_" + plot_type + "_" + cohort + ".png"

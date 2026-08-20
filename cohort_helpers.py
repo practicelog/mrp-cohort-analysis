@@ -1,5 +1,4 @@
 def get_age_and_cohort_dictionaries(year):
-    print("Getting age and cohort dictionaries for", str(year))
     floor_ages = range(0,100,5)
     cieling_ages = [x + 4 for x in floor_ages]
     cieling_years = [year - x for x in floor_ages]
@@ -12,3 +11,6 @@ def get_age_and_cohort_dictionaries(year):
         ages_cohort[age_range] = cohort
         cohort_ages[cohort] = age_range
     return ages_cohort, cohort_ages
+
+def get_years_range():
+    return range(1981,2022, 5)

@@ -18,21 +18,6 @@ for cohort in location_quotients.index.get_level_values('cohort').unique():
     lq_cohort = location_quotients[location_quotients.index.get_level_values('cohort') == cohort]
     lq_cohort.index = lq_cohort.index.droplevel('cohort')
 
-    # Line Graphs
-    lq_cts = lq_cohort.unstack('ctuid_2021')
-    plt_title = 'Location Quotient of ' + cohort + " by Census Tract"
-    x_labels = [str(year) + "(" + cohort_helpers.get_age_and_cohort_dictionaries(year)[1][cohort] + ")" for year in lq_cts.index]
-    lq_cts.plot(legend=False)
-    plt.xticks(ticks=range(len(lq_cts)), labels=x_labels, rotation=90)
-    plt_title = 'Location Quotient of ' + cohort + " by Census Tract"
-    plt.title(plt_title)
-    plt.xlabel('Census Year (Age)')
-    plt.ylabel('Location Quotient')
-    plt.tight_layout()
-    plt_fname = 'data/output/lq-graphs/ct/location_quotient_ct_' + cohort + ".png"
-    plt.savefig(plt_fname)
-    plt.close()
-
     # Maps
     lq_years = lq_cohort.unstack('census_year')['statistic']
     new_cols = {x : "census_year_" + str(x) for x in lq_years.columns}
@@ -42,25 +27,6 @@ for cohort in location_quotients.index.get_level_values('cohort').unique():
     # max_stat = lq_years[new_cols.values()].max().max()
     max_stat = 2    # for readability
     min_stat = lq_years[new_cols.values()].min().min()
-
-    for year in new_cols.keys():
-        col = new_cols[year]
-        lq_years[col] = pd.to_numeric(lq_years[col], errors='coerce')
-        ax = lq_years.plot(column=col, 
-                      legend=True,
-                      vmax=max_stat,
-                      vmin=min_stat)
-        plt_title = 'Location Quotient of ' + cohort + " by Census Tract in " + col
-        plt.title(plt_title)
-
-        cma_fname = 'data/boundaries/cma-boundaries/TorontoCMA' + str(year) + ".gpkg"
-        cma_boundary = gpd.read_file(cma_fname).to_crs(ct_boundaries.crs)
-        cma_boundary.boundary.plot(ax=ax, 
-                          edgecolor='black')
-        plt.tight_layout()
-        plt_fname = 'data/output/lq-graphs/ct-year-maps/location_quotient_ct_' + cohort + "_in_" + col + ".png"
-        plt.savefig(plt_fname)
-        plt.close()
 
     m = folium.Map(location = [43.758258, -79.410041],zoom_start = 8 )
     # lq_years['CTUID'] = lq_years.index

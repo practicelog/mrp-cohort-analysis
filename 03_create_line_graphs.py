@@ -39,7 +39,7 @@ def create_area_graph(all_data, stat_type, geo_label,  cohort):
     ct_cols_df = cohort_data.unstack('geo_name')
 
     plt_title = stat_type + ' of ' + cohort + " Cohort by " + geo_label
-    print("Creating line plot for", plt_title)
+    print("Creating area plot for", plt_title)
     x_labels = [str(year) + " (" + cohort_helpers.get_age_and_cohort_dictionaries(year)[1][cohort] + ")" for year in ct_cols_df.index]
     ct_cols_df.plot.area(legend=False)
     plt.xticks(ticks=(ct_cols_df.index), labels=x_labels, rotation=90)
