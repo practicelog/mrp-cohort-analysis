@@ -7,18 +7,19 @@ import numpy as np
 import matplotlib.animation as animation
 import folium
 import branca.colormap as cm
+import filename_helpers
 
 ct_boundaries = gpd.read_file('data/boundaries/ct.gpkg', dtype={'CTUID', 'str'})
 ct_boundaries = ct_boundaries.set_index('CTUID')
 
-location_quotients_fname = 'data/output/ct_location_quotients.csv'
-location_quotients = pd.read_csv(location_quotients_fname)
+location_quotients_fname = filename_helpers.get_stat_fname('Location Quotient', "Census Tract")
+location_quotients = pd.read_csv(location_quotients_fname, dtype={'geo_name' : 'str'})
+location_quotients = location_quotients.set_index(['census_year','cohort','geo_name'])
 
 for cohort in location_quotients.index.get_level_values('cohort').unique():
     lq_cohort = location_quotients[location_quotients.index.get_level_values('cohort') == cohort]
     lq_cohort.index = lq_cohort.index.droplevel('cohort')
 
-    # Maps
     lq_years = lq_cohort.unstack('census_year')['statistic']
     new_cols = {x : "census_year_" + str(x) for x in lq_years.columns}
     lq_years = lq_years.rename(new_cols, axis=1)
@@ -98,5 +99,5 @@ for cohort in location_quotients.index.get_level_values('cohort').unique():
     title_html = f'<h1 style="position:absolute;z-index:100000;left:40vw" >{map_title}</h1>'
     m.get_root().html.add_child(folium.Element(title_html))
     folium.LayerControl().add_to(m)
-    m_fname = "data/output/lq-graphs/ct-folium/cohort_ct_" + cohort + ".html"
+    m_fname = "data/output/location-quotient/census-tract/folium/lq_map_of_cohort_" + cohort + ".html"
     m.save(m_fname)

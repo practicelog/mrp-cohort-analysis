@@ -25,10 +25,11 @@ def create_line_graph(all_data, stat_type, geo_label,  cohort):
     plt.xticks(ticks=(ct_cols_df.index), labels=x_labels, rotation=90)
     plt_title = stat_type + ' of ' + cohort + " by " + geo_label
     plt.title(plt_title)
-    plt.xlabel('Census Year (Age)')
+    plt.xlabel('Census Year (Cohort\'s Age)')
     plt.ylabel(stat_type)
     plt.tight_layout()
     plt_fname = filename_helpers.get_graph_fname(stat_type, geo_label, 'line', cohort)
+    print("Saving line graph to", plt_fname)
     plt.savefig(plt_fname)
     plt.close()
 
@@ -45,10 +46,11 @@ def create_area_graph(all_data, stat_type, geo_label,  cohort):
     plt.xticks(ticks=(ct_cols_df.index), labels=x_labels, rotation=90)
     plt_title = stat_type + ' of ' + cohort + " by " + geo_label
     plt.title(plt_title)
-    plt.xlabel('Census Year (Age)')
+    plt.xlabel('Census Year (Cohort\'s Age)')
     plt.ylabel(stat_type)
     plt.tight_layout()
     plt_fname = filename_helpers.get_graph_fname(stat_type, geo_label, 'area', cohort)
+    print("Saving area graph to", plt_fname)
     plt.savefig(plt_fname)
     plt.close()
 
