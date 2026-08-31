@@ -9,7 +9,10 @@ import folium
 import branca.colormap as cm
 import filename_helpers
 
+# TODO: check that it's dividing by the total pop for the ct in the census, not just the age groups present in the table
+
 # Step 1: Read adjusted cohort counts by census tract into a collector table
+
 def calculate_statistics():
     all_data = pd.DataFrame(columns=['census_year', 'cohort', 'ctuid_2021', 'statistic'])   # collector table
 
