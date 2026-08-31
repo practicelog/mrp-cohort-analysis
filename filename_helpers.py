@@ -51,3 +51,6 @@ def get_graph_fname(stat_type, geo_label, plot_type, cohort):
 
 def get_flat_map_fname(stat_type, geo_label, cohort, year):
     return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/maps/" + stat_type.lower().replace(' ', '_') + "_" + cohort + "_in_" + str(year) + ".png"
+
+def get_folium_map_fname(stat_type, geo_label, cohort):
+    return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + '/folium/' + stat_type.lower().replace(' ', '_') + "_" + cohort + ".html"

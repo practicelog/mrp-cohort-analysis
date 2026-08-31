@@ -1,7 +1,7 @@
 import census_tract_adjustor
 import boundary_file_processing
 import calculate_statistics
-import data.create_graphs as create_graphs
+import create_graphs as create_graphs
 import create_flat_maps
 import create_folium_maps
 
