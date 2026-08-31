@@ -5,9 +5,9 @@ import create_graphs as create_graphs
 import create_flat_maps
 import create_folium_maps
 
-census_tract_adjustor.adjust_census_tract_data_to_2021()
-boundary_file_processing.clip_boundaries_to_toronto_cma()
+# census_tract_adjustor.adjust_census_tract_data_to_2021()
+# boundary_file_processing.clip_boundaries_to_toronto_cma()
 calculate_statistics.calculate_statistics()
 create_graphs.create_all_graphs()
 create_flat_maps.create_cohort_maps()
-# create_folium_maps.create_cohort_folium_maps()
+create_folium_maps.create_cohort_folium_maps()

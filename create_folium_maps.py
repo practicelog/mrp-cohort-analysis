@@ -55,4 +55,4 @@ def create_cohort_folium_maps():
         print("Saving to", m_fname)
         m.save(m_fname)
 
-create_cohort_folium_maps()
+# create_cohort_folium_maps()

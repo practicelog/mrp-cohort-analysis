@@ -51,11 +51,11 @@ def calculate_statistics():
     all_data = all_data.set_index(['census_year', 'cohort', 'geo_name'])
 
     people_in_ct = all_data.loc[all_data.index.get_level_values('cohort') == 'all_cohorts'].droplevel('cohort')
+    people_in_cma = people_in_ct.groupby(level=['census_year']).sum()
 
     all_data = all_data.drop("all_cohorts", level='cohort', axis=0)
 
     cohort_in_cma = all_data.groupby(level=['census_year', 'cohort']).sum()
-    people_in_cma = all_data.groupby(level=['census_year']).sum()
 
     print("Calculating location quotients")
     proportions = all_data / cohort_in_cma
