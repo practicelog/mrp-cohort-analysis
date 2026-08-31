@@ -39,6 +39,7 @@ def get_merge_errors_data_fname():
 
 def get_merge_errors_map_fname():
     return './data/output/cohort-by-ct-adjusted/merge_errors.html'
+
 def get_all_counts_data_fname():
     return './data/output/all_adjusted_cohort_counts_ct.csv'
 
@@ -46,4 +47,7 @@ def get_stat_fname(stat_type, geo_label):
     return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + stat_type.lower().replace(' ', '_') + "_" + geo_label.lower().replace(" ", '_') + ".csv"
 
 def get_graph_fname(stat_type, geo_label, plot_type, cohort):
-    return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/" + stat_type.lower().replace(' ', '_') + "_" + plot_type + "_" + cohort + ".png"
+    return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/graphs/" + stat_type.lower().replace(' ', '_') + "_" + plot_type + "_" + cohort + ".png"
+
+def get_flat_map_fname(stat_type, geo_label, cohort, year):
+    return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/maps/" + stat_type.lower().replace(' ', '_') + "_" + cohort + "_in_" + str(year) + ".png"
