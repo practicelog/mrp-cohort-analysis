@@ -51,7 +51,8 @@ def calculate_statistics(all_data, geo_name):
     print("Calculating statistics")
     if(geo_name == 'ct'):
         all_data = all_data.rename({'ctuid_2021' : 'geo_name'}, axis=1)
-        all_data = all_data.set_index(['census_year', 'cohort', 'geo_name'])
+        all_data['geo_title'] = all_data['geo_name']
+        all_data = all_data.set_index(['census_year', 'cohort', 'geo_name', 'geo_title'])
     else:
         geo_lookup_table = pd.read_csv(filename_helpers.get_ct_geo_lookup_table_fname(geo_name),
                                        dtype={'ctuid_2021' : 'str'})
@@ -68,6 +69,10 @@ def calculate_statistics(all_data, geo_name):
     all_data = all_data.drop("all_cohorts", level='cohort', axis=0)
 
     cohort_in_cma = all_data.groupby(level=['census_year', 'cohort']).sum()
+
+    counts_fname = filename_helpers.get_stat_fname('Count', geo_name)
+    print("Saving counts to", counts_fname)
+    all_data.to_csv(counts_fname)
 
     print("Calculating location quotients")
     proportions = all_data / cohort_in_cma

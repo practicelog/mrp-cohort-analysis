@@ -11,7 +11,7 @@ import filename_helpers
 
 for geo_name in filename_helpers.geo_titles:
     if (geo_name != 'cma'):
-        calculate_statistics.calculate_statistics(calculate_statistics.concatenate_all_data(), geo_name)
+        # calculate_statistics.calculate_statistics(calculate_statistics.concatenate_all_data(), geo_name)
         create_graphs.create_geo_level_graphs(geo_name)
 # create_flat_maps.create_cohort_maps()
 # create_folium_maps.create_cohort_folium_maps()
