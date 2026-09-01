@@ -61,4 +61,7 @@ def clip_boundaries_to_toronto_cma():
             lookup_table_fname = filename_helpers.get_ct_geo_lookup_table_fname(geo)
             print("Saving lookup table to", lookup_table_fname)
             lookup_table = intersections[['CTUID', geo_id_col, geo_name_col]]
-            lookup_table.to_csv(lookup_table_fname)
+            lookup_table = lookup_table.rename({geo_id_col : 'geo_name',
+                                                geo_name_col : 'geo_title',
+                                                'CTUID' : 'ctuid_2021'}, axis=1)
+            lookup_table.to_csv(lookup_table_fname, index=False)

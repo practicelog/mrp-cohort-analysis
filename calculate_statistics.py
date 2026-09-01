@@ -13,7 +13,7 @@ import filename_helpers
 
 # Step 1: Read adjusted cohort counts by census tract into a collector table
 
-def calculate_statistics():
+def concatenate_all_data():
     all_data = pd.DataFrame(columns=['census_year', 'cohort', 'ctuid_2021', 'statistic'])   # collector table
 
     for year in cohort_helpers.get_years_range():
@@ -45,10 +45,22 @@ def calculate_statistics():
     all_data_fname = filename_helpers.get_all_counts_data_fname()
     print("Saving all data to", all_data_fname)
     all_data.to_csv(all_data_fname)
+    return all_data
 
+def calculate_statistics(all_data, geo_name):
     print("Calculating statistics")
-    all_data = all_data.rename({'ctuid_2021' : 'geo_name'}, axis=1)
-    all_data = all_data.set_index(['census_year', 'cohort', 'geo_name'])
+    if(geo_name == 'ct'):
+        all_data = all_data.rename({'ctuid_2021' : 'geo_name'}, axis=1)
+        all_data = all_data.set_index(['census_year', 'cohort', 'geo_name'])
+    else:
+        geo_lookup_table = pd.read_csv(filename_helpers.get_ct_geo_lookup_table_fname(geo_name),
+                                       dtype={'ctuid_2021' : 'str'})
+        all_data = pd.merge(left=all_data,
+                            right=geo_lookup_table,
+                            on='ctuid_2021')
+        all_data = all_data.set_index(['census_year', 'cohort', 'ctuid_2021', 'geo_name', 'geo_title'])
+        all_data = all_data.groupby(level=['census_year', 'cohort', 'geo_name', 'geo_title']).sum()
+
 
     people_in_ct = all_data.loc[all_data.index.get_level_values('cohort') == 'all_cohorts'].droplevel('cohort')
     people_in_cma = people_in_ct.groupby(level=['census_year']).sum()
@@ -60,17 +72,14 @@ def calculate_statistics():
     print("Calculating location quotients")
     proportions = all_data / cohort_in_cma
     location_quotients = proportions / people_in_ct.replace(0,np.nan) * people_in_cma
-    # location_quotients = (all_data / cohort_in_cma) / (people_in_ct / people_in_cma)
-    # location_quotients = location_quotients.drop("all_cohorts", level='cohort', axis=0)
 
-    location_quotients_fname = filename_helpers.get_stat_fname('Location Quotient', 'Census Tract') 
+    location_quotients_fname = filename_helpers.get_stat_fname('Location Quotient', geo_name) 
     print("Saving location quotients to", location_quotients_fname)
     location_quotients.to_csv(location_quotients_fname)
 
     print("Calculating proportions of cohort")
     proportions = all_data / cohort_in_cma
 
-    proportions_fname = filename_helpers.get_stat_fname('Proportion', 'Census Tract')
+    proportions_fname = filename_helpers.get_stat_fname('Proportion', geo_name)
     print("Saving proportions to", proportions_fname)
     proportions.to_csv(proportions_fname)
-

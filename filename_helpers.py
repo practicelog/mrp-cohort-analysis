@@ -10,6 +10,18 @@ geography_fnames = {
     'fed' : 'lfed000a21a_e',   # federal electoral district !! Not working !!
 }
 
+geo_titles = {
+    'cd' : 'Census Division',     # census division
+    'cma' : 'Census Metropolitan Area',   # census metropolitan area
+    'csd' : 'Census Subdivision',   # census subdivision
+    'ct' : 'Census Tract',     # census tract
+    'fed' : 'Federal Electoral District',   # federal electoral district !! Not working !!
+}
+
+geo_colnames = {
+    
+}
+
 def get_shp_filename(geo):
     return boundaries_folder + geography_fnames[geo] + '/' + geography_fnames[geo] + '.shp'
 
@@ -43,7 +55,8 @@ def get_merge_errors_map_fname():
 def get_all_counts_data_fname():
     return './data/output/all_adjusted_cohort_counts_ct.csv'
 
-def get_stat_fname(stat_type, geo_label):
+def get_stat_fname(stat_type, geo_name):
+    geo_label = geo_titles[geo_name]
     return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + stat_type.lower().replace(' ', '_') + "_" + geo_label.lower().replace(" ", '_') + ".csv"
 
 def get_graph_fname(stat_type, geo_label, plot_type, cohort):
