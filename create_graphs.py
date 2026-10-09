@@ -3,6 +3,65 @@ import cohort_helpers
 import filename_helpers
 import matplotlib.pyplot as plt
 
+def get_stat_df(stat_type, geo_name):
+    stat_fname = filename_helpers.get_stat_fname(stat_type, geo_name)
+    stats = pd.read_csv(stat_fname)
+    stats = stats.drop('geo_name', axis=1)
+    stats = stats.set_index(['census_year','cohort', 'geo_title'])
+    return stats
+
+def create_graph(data, 
+                 stat_type,
+                 graph_type, 
+                 geo_name,
+                 geo_label,
+                 plt_title, 
+                 xtitle):
+    print("Creating", graph_type, "plot for", plt_title)
+
+    fig = plt.figure(figsize=(9, 6.5),
+                    #    layout='constrained'
+                        )
+    ax = plt.subplot(111)
+
+    if (graph_type == 'area'):
+        data.plot.area(ax=ax,
+                                legend=False)
+    else:
+        ax.plot(data)
+
+
+    # x_labels = [str(year) + " (" + cohort_helpers.get_age_and_cohort_dictionaries(year)[1][cohort] + ")" for year in geo_cols_df.index]
+    # ax.set_xticks(ticks=(data.index), labels=x_labels, rotation=90)
+    # ax.set_xticks(ticks=(data.index), rotation=90)
+    
+    ax.set_title(plt_title)
+    ax.set_xlabel(xtitle)
+    ax.set_ylabel(stat_type)
+    ax.legend(data.columns)
+    fig.tight_layout()
+    plt_fname = filename_helpers.get_graph_fname(stat_type, geo_label, graph_type, 'case_study')
+    print("Saving", graph_type, "graph to", plt_fname)
+    plt.savefig(plt_fname)
+    plt.close()
+
+def create_case_study_graph(case_study_name):
+    geo_label = filename_helpers.geo_titles[case_study_name]
+    data = get_stat_df('Location Quotient', case_study_name)
+    case_study_data = data[data.index.get_level_values('geo_title') == geo_label]
+    case_study_data.index = case_study_data.index.droplevel('geo_title')
+    case_study_data = case_study_data.unstack('cohort')
+    case_study_data.columns = case_study_data.columns.get_level_values(1)
+
+    plt_title = 'Location Quotient of Cohorts in ' + geo_label + ' (CMA basis)'
+    create_graph(case_study_data,
+                 'Location Quotient',
+                 'line',
+                 case_study_name,
+                 geo_label,
+                 plt_title,
+                 xtitle='Census Year')
+    
 
 def create_cohort_graph(data, stat_type, geo_name, cohort, graph_type):
     geo_label = filename_helpers.geo_titles[geo_name]
@@ -12,7 +71,6 @@ def create_cohort_graph(data, stat_type, geo_name, cohort, graph_type):
     geo_cols_df = cohort_data.unstack('geo_title')
     geo_cols_df.columns = geo_cols_df.columns.get_level_values(1)
     
-
     plt_title = stat_type + ' of ' + cohort + " Cohort by " + geo_label
     print("Creating", graph_type, "plot for", plt_title)
 
@@ -65,12 +123,6 @@ def create_cohort_graph(data, stat_type, geo_name, cohort, graph_type):
     plt.savefig(plt_fname)
     plt.close()
 
-def get_stat_df(stat_type, geo_name):
-    stat_fname = filename_helpers.get_stat_fname(stat_type, geo_name)
-    stats = pd.read_csv(stat_fname)
-    stats = stats.drop('geo_name', axis=1)
-    stats = stats.set_index(['census_year','cohort', 'geo_title'])
-    return stats
 
 # TODO: Separate into two levels, so stat type is parameterized
 def create_geo_level_graphs(geo_name):

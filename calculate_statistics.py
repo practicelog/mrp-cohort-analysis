@@ -63,21 +63,24 @@ def calculate_statistics(all_data, geo_name):
         all_data = all_data.groupby(level=['census_year', 'cohort', 'geo_name', 'geo_title']).sum()
 
 
-    people_in_ct = all_data.loc[all_data.index.get_level_values('cohort') == 'all_cohorts'].droplevel('cohort')
-    people_in_cma = people_in_ct.groupby(level=['census_year']).sum()
+    people_in_local_geo = all_data.loc[all_data.index.get_level_values('cohort') == 'all_cohorts'].droplevel('cohort')
+    people_in_cma = people_in_local_geo.groupby(level=['census_year']).sum()
 
     all_data = all_data.drop("all_cohorts", level='cohort', axis=0)
-
-    cohort_in_cma = all_data.groupby(level=['census_year', 'cohort']).sum()
 
     counts_fname = filename_helpers.get_stat_fname('Count', geo_name)
     print("Saving counts to", counts_fname)
     all_data.to_csv(counts_fname)
 
-    print("Calculating location quotients")
-    proportions = all_data / cohort_in_cma
-    location_quotients = proportions / people_in_ct.replace(0,np.nan) * people_in_cma
+    print("Calculating local proportions")
+    local_proportions = all_data / people_in_local_geo.replace(0,np.nan)
+    local_proportions_fname = filename_helpers.get_stat_fname('Local Proportion', geo_name)
+    print("Saving local proportions to", local_proportions_fname)
+    local_proportions.to_csv(local_proportions_fname)
 
+    print("Calculating location quotients")
+    cohort_in_cma = all_data.groupby(level=['census_year', 'cohort']).sum()
+    location_quotients = local_proportions / cohort_in_cma * people_in_cma
     location_quotients_fname = filename_helpers.get_stat_fname('Location Quotient', geo_name) 
     print("Saving location quotients to", location_quotients_fname)
     location_quotients.to_csv(location_quotients_fname)

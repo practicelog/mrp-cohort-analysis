@@ -16,6 +16,8 @@ geo_titles = {
     'csd' : 'Census Subdivision',   # census subdivision
     'ct' : 'Census Tract',     # census tract
     'fed' : 'Federal Electoral District',   # federal electoral district !! Not working !!
+    'church_wellesley' : 'Church-Wellesley',
+    'toronto' : 'City of Toronto'
 }
 
 geo_colnames = {
