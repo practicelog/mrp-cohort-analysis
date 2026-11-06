@@ -10,27 +10,42 @@ knitr::opts_chunk$set(echo = TRUE)
 # https://r.geocompx.org/spatial-class.html#prerequisites
 library(sf) # vector
 library(terra) # raster
-library(dplyr) # graphing
+library(dplyr) # data manipulation
 library(spData) # spatial data
 library(spDataLarge) # big spatial data
+library(tmap)
+library(leaflet)
+library(ggplot2)
+library(stringr)
+library(tidyverse)
 ```
 
-## R Markdown
-
-This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
-
-When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
-
-```{r cars}
-summary(cars)
+## Load tabular data
 ```
+last_four_char_year <- function(x) {
+  return(substr(x, nchar(x) - 4 + 1, nchar(x)))
+}
+  
+graph_age_based_data <- function(data, title) {
+  data$birth_year_cieling <- sapply(data$cohort, last_four_char_year)
+  data$birth_year_cieling <- as.numeric(data$birth_year_cieling)
+  data$age_floor <- data$census_year - data$birth_year_cieling
+  
+  data %>% 
+    ggplot(aes(x = age_floor, y = statistic, color = cohort, group = cohort)) +
+    geom_line() +
+    ggtitle(title) +
+    facet_wrap(~geo_title, scale="free_y")
+}
 
-## Including Plots
+count_cd = read.csv("./data/output/census-division/census_division_count.csv")
+cohort_proportion_cd = read.csv("./data/output/census-division/census_division_proportion.csv")
+local_proportion_cd = read.csv("./data/output/census-division/census_division_local_proportion.csv")
+location_quotient_cd = read.csv("./data/output/census-division/census_division_location_quotient.csv")
 
-You can also embed plots, for example:
+graph_age_based_data(count_cd, "Count of Cohort by Age and Census Division")
+graph_age_based_data(cohort_proportion_cd, "Cohort Proportion of Cohort by Age and Census Division")
+graph_age_based_data(local_proportion_cd, "Local Proportion of Cohort by Age and Census Division")
+graph_age_based_data(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
 
-```{r pressure, echo=FALSE}
-plot(pressure)
 ```
-
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
