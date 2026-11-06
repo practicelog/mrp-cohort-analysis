@@ -1,3 +1,5 @@
+import os
+
 def get_2016_census_profile_fname():
     return 'data/2016-census-profile/98-401-X2016043_eng_CSV/98-401-X2016043_English_CSV_data.csv'
 
@@ -27,45 +29,54 @@ geo_colnames = {
 def get_shp_filename(geo):
     return boundaries_folder + geography_fnames[geo] + '/' + geography_fnames[geo] + '.shp'
 
+def check_and_make_folders_for(folder, filename):
+    if not os.path.isdir(folder):
+            os.makedirs(folder)
+    return folder + filename
+
 def get_geo_reference_map_fname(geo):
     return boundaries_folder + geo + '_ct_ref.png'
 
 def get_ct_geo_lookup_table_fname(geo):
-    return './data/ct-lookup-tables/ct_' + geo + "_lookup_table.csv"
+    return check_and_make_folders_for('./data/ct-lookup-tables/', 'ct_' + geo + "_lookup_table.csv")
 
 def get_age_by_ct_raw_fname(year):
-    return "./data/age-by-ct-raw/" + str(year) + ".csv"
+    return check_and_make_folders_for("./data/age-by-ct-raw/", str(year) + ".csv")
 
 def get_cohort_by_ct_unadjusted_counts_fname(year):
-    return './data/output/cohort-by-ct-unadjusted/' + str(year) + ".csv"
+    return check_and_make_folders_for('./data/output/cohort-by-ct-unadjusted/' , str(year) + ".csv")
 
 def get_crosswalk_fname(year):
-    return "./data/crosswalk-tables/ct_" + str(year) + "_2021.csv"
+    return check_and_make_folders_for("./data/crosswalk-tables/", "ct_" + str(year) + "_2021.csv")
 
 def get_cohort_by_ct_adjusted_counts_fname(year):
-    return './data/output/cohort-by-ct-adjusted/' + str(year) + '.csv'
+    return check_and_make_folders_for('./data/output/cohort-by-ct-adjusted/', + str(year) + '.csv')
 
 def get_merge_results_plot_fname():
-    return './data/output/cohort-by-ct-adjusted/merge_results.png'
+    return check_and_make_folders_for('./data/output/cohort-by-ct-adjusted/','merge_results.png')
 
 def get_merge_errors_data_fname():
-    return './data/output/cohort-by-ct-adjusted/merge_errors.csv'
+    return check_and_make_folders_for('./data/output/cohort-by-ct-adjusted/','merge_errors.csv')
 
 def get_merge_errors_map_fname():
-    return './data/output/cohort-by-ct-adjusted/merge_errors.html'
+    return check_and_make_folders_for('./data/output/cohort-by-ct-adjusted/','merge_errors.html')
 
 def get_all_counts_data_fname():
-    return './data/output/all_adjusted_cohort_counts_ct.csv'
+    return check_and_make_folders_for('./data/output/','all_adjusted_cohort_counts_ct.csv')
 
 def get_stat_fname(stat_type, geo_name):
     geo_label = geo_titles[geo_name]
-    return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + stat_type.lower().replace(' ', '_') + "_" + geo_label.lower().replace(" ", '_') + ".csv"
+    return check_and_make_folders_for('./data/output/' + stat_type.lower().replace(' ', '-') + "/", 
+                            stat_type.lower().replace(' ', '_') + "_" + geo_label.lower().replace(" ", '_') + ".csv" )
 
 def get_graph_fname(stat_type, geo_label, plot_type, cohort):
-    return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/graphs/" + stat_type.lower().replace(' ', '_') + "_" + plot_type + "_" + cohort + ".png"
+    return check_and_make_folders_for('./data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/graphs/",
+                            stat_type.lower().replace(' ', '_') + "_" + plot_type + "_" + cohort + ".png")
 
 def get_flat_map_fname(stat_type, geo_label, cohort, year):
-    return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/maps/" + stat_type.lower().replace(' ', '_') + "_" + cohort + "_in_" + str(year) + ".png"
+    return check_and_make_folders_for('./data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + "/maps/",
+                                      stat_type.lower().replace(' ', '_') + "_" + cohort + "_in_" + str(year) + ".png")
 
 def get_folium_map_fname(stat_type, geo_label, cohort):
-    return './data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + '/folium/' + stat_type.lower().replace(' ', '_') + "_" + cohort + ".html"
+    return check_and_make_folders_for('./data/output/' + stat_type.lower().replace(' ', '-') + "/" + geo_label.lower().replace(" ", '-') + '/folium/',
+                                      stat_type.lower().replace(' ', '_') + "_" + cohort + ".html")
