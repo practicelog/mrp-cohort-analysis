@@ -8,7 +8,7 @@ def create_cohort_folium_maps():
     ct_boundaries = gpd.read_file('data/boundaries/ct.gpkg', dtype={'CTUID', 'str'})
     ct_boundaries = ct_boundaries.set_index('CTUID')
 
-    location_quotients_fname = filename_helpers.get_stat_fname('Location Quotient', "Census Tract")
+    location_quotients_fname = filename_helpers.get_stat_fname('Location Quotient', "ct")
     location_quotients = pd.read_csv(location_quotients_fname, dtype={'geo_name' : 'str'})
     location_quotients = location_quotients.set_index(['census_year','cohort','geo_name'])
 
@@ -24,7 +24,8 @@ def create_cohort_folium_maps():
 
         m = folium.Map(location = [43.758258, -79.410041],zoom_start = 8 )
         base_map = folium.FeatureGroup(name='Basemap', overlay=True, control=False)
-        folium.TileLayer(tiles='OpenStreetMap').add_to(base_map)
+        folium.TileLayer('OpenStreetMap',
+                         attr="OpenStreetMap").add_to(base_map)
         base_map.add_to(m)
         # https://stackoverflow.com/questions/61345801/featuregroup-layer-control-in-folium-only-one-active-layer
         lq_years = lq_years.dropna()

@@ -12,8 +12,8 @@ import filename_helpers
 for geo_name in filename_helpers.geo_titles:
     if (geo_name != 'cma'):
         calculate_statistics.calculate_statistics(calculate_statistics.concatenate_all_data(), geo_name)
-        create_graphs.create_geo_level_graphs(geo_name)
-        if(geo_name == 'toronto' or geo_name == 'church_wellesley'):
-            create_graphs.create_case_study_graph(geo_name)
+        # create_graphs.create_geo_level_graphs(geo_name)
+        # if(geo_name == 'toronto' or geo_name == 'church_wellesley'):
+        #     create_graphs.create_case_study_graph(geo_name)
 # create_flat_maps.create_cohort_maps()
 # create_folium_maps.create_cohort_folium_maps()

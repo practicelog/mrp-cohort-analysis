@@ -66,8 +66,8 @@ def get_all_counts_data_fname():
 
 def get_stat_fname(stat_type, geo_name):
     geo_label = geo_titles[geo_name]
-    return check_and_make_folders_for('./data/output/' + stat_type.lower().replace(' ', '-') + "/", 
-                            stat_type.lower().replace(' ', '_') + "_" + geo_label.lower().replace(" ", '_') + ".csv" )
+    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(' ', '-') + "/", 
+                            geo_label.lower().replace(" ", '_') + "_" + stat_type.lower().replace(' ', '_') + ".csv" )
 
 def get_graph_fname(stat_type, geo_label, plot_type, cohort):
     return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(" ", '-') + "/" + stat_type.lower().replace(' ', '-')  + "/graphs/",
