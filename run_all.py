@@ -6,7 +6,7 @@ import create_flat_maps
 import create_folium_maps
 import filename_helpers
 
-# census_tract_adjustor.adjust_census_tract_data_to_2021()
+census_tract_adjustor.adjust_census_tract_data_to_2021()
 # boundary_file_processing.clip_boundaries_to_toronto_cma()
 
 for geo_name in filename_helpers.geo_titles:
