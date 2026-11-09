@@ -31,11 +31,13 @@ graph_age_based_data <- function(data, title) {
   data$birth_year_cieling <- as.numeric(data$birth_year_cieling)
   data$age_floor <- data$census_year - data$birth_year_cieling
   
-  data %>% 
+  plot <- data %>% 
     ggplot(aes(x = age_floor, y = statistic, color = cohort, group = cohort)) +
     geom_line() +
     ggtitle(title) +
-    facet_wrap(~geo_title, scale="free_y")
+    facet_wrap(~geo_title, scale="free_y") 
+  
+  plot + theme_minimal()
 }
 
 count_cd = read.csv("./data/output/census-division/census_division_count.csv")
