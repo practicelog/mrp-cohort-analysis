@@ -47,7 +47,7 @@ graph_stat_by_age_facet_geo <- function(data, title) {
     ggplot(aes(x = age_floor, y = statistic, color = cohort, group = cohort)) +
     geom_line() +
     ggtitle(title) +
-    facet_wrap(~geo_title, scale="free_y") +
+    facet_wrap(~geo_title, scale="fixed") +
     labs(x="Age (Youngest in Cohort)")
   
   plot + theme_minimal()
@@ -71,7 +71,7 @@ graph_stat_by_age_facet_cohort <- function(data, title) {
     ggplot(aes(x = age_floor, y = statistic, color = geo_title, group = geo_title)) +
     geom_line() +
     ggtitle(title) +
-    facet_wrap(~cohort, scale="free_y") +
+    facet_wrap(~cohort, scale="fixed") +
     labs(x="Age (Youngest in Cohort)")
   
   plot + theme_minimal()
@@ -82,7 +82,28 @@ graph_stat_by_age_facet_cohort(cohort_proportion_cd, "Cohort Proportion of Cohor
 graph_stat_by_age_facet_cohort(local_proportion_cd, "Local Proportion of Cohort by Age and Census Division")
 graph_stat_by_age_facet_cohort(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
 ```
+##facet grid cohort and geo
+```{r}
+graph_stat_by_age_facet_grid <- function(data, title) {
+  data$birth_year_cieling <- sapply(data$cohort, last_four_char_year)
+  data$birth_year_cieling <- as.numeric(data$birth_year_cieling)
+  data$age_floor <- data$census_year - data$birth_year_cieling
+  
+  plot <- data %>% 
+    ggplot(aes(x = age_floor, y = statistic)) +
+    geom_line() +
+    ggtitle(title) +
+    facet_grid(cohort ~ geo_title, scale="fixed") +
+    labs(x="Age (Youngest in Cohort)")
+  
+  plot + theme_minimal()
+}
 
+graph_stat_by_age_facet_grid(count_cd, "Count of Cohort by Age and Census Division")
+graph_stat_by_age_facet_grid(cohort_proportion_cd, "Cohort Proportion of Cohort by Age and Census Division")
+graph_stat_by_age_facet_grid(local_proportion_cd, "Local Proportion of Cohort by Age and Census Division")
+graph_stat_by_age_facet_grid(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
+```
 ## Toronto CMA by Year
 ```{r}
 toronto_bbox <- c(left = -81.210938, bottom = 43.085005, right = -77.736511, top = 44.337667)
