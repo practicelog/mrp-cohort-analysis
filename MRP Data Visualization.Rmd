@@ -20,16 +20,25 @@ library(stringr)
 library(tidyverse)
 library(maptiles)
 library(ggmap)
-library(osmdata)
 ```
 
 ## Load tabular data
+```{r}
+
+count_cd = read.csv("./data/output/census-division/census_division_count.csv")
+cohort_proportion_cd = read.csv("./data/output/census-division/census_division_proportion.csv")
+local_proportion_cd = read.csv("./data/output/census-division/census_division_local_proportion.csv")
+location_quotient_cd = read.csv("./data/output/census-division/census_division_location_quotient.csv")
+
 ```
+
+## Facet cohort
+```{r}
 last_four_char_year <- function(x) {
   return(substr(x, nchar(x) - 4 + 1, nchar(x)))
 }
   
-graph_age_based_data <- function(data, title) {
+graph_stat_by_age_facet_geo <- function(data, title) {
   data$birth_year_cieling <- sapply(data$cohort, last_four_char_year)
   data$birth_year_cieling <- as.numeric(data$birth_year_cieling)
   data$age_floor <- data$census_year - data$birth_year_cieling
@@ -38,84 +47,69 @@ graph_age_based_data <- function(data, title) {
     ggplot(aes(x = age_floor, y = statistic, color = cohort, group = cohort)) +
     geom_line() +
     ggtitle(title) +
-    facet_wrap(~geo_title, scale="free_y") 
+    facet_wrap(~geo_title, scale="free_y") +
+    labs(x="Age (Youngest in Cohort)")
   
   plot + theme_minimal()
 }
 
-count_cd = read.csv("./data/output/census-division/census_division_count.csv")
-cohort_proportion_cd = read.csv("./data/output/census-division/census_division_proportion.csv")
-local_proportion_cd = read.csv("./data/output/census-division/census_division_local_proportion.csv")
-location_quotient_cd = read.csv("./data/output/census-division/census_division_location_quotient.csv")
 
-graph_age_based_data(count_cd, "Count of Cohort by Age and Census Division")
-graph_age_based_data(cohort_proportion_cd, "Cohort Proportion of Cohort by Age and Census Division")
-graph_age_based_data(local_proportion_cd, "Local Proportion of Cohort by Age and Census Division")
-graph_age_based_data(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
+graph_stat_by_age_facet_geo(count_cd, "Count of Cohort by Age and Census Division")
+graph_stat_by_age_facet_geo(cohort_proportion_cd, "Cohort Proportion of Cohort by Age and Census Division")
+graph_stat_by_age_facet_geo(local_proportion_cd, "Local Proportion of Cohort by Age and Census Division")
+graph_stat_by_age_facet_geo(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
 
+```
+## Facet cohort
+```{r}
+graph_stat_by_age_facet_cohort <- function(data, title) {
+  data$birth_year_cieling <- sapply(data$cohort, last_four_char_year)
+  data$birth_year_cieling <- as.numeric(data$birth_year_cieling)
+  data$age_floor <- data$census_year - data$birth_year_cieling
+  
+  plot <- data %>% 
+    ggplot(aes(x = age_floor, y = statistic, color = geo_title, group = geo_title)) +
+    geom_line() +
+    ggtitle(title) +
+    facet_wrap(~cohort, scale="free_y") +
+    labs(x="Age (Youngest in Cohort)")
+  
+  plot + theme_minimal()
+}
+
+graph_stat_by_age_facet_cohort(count_cd, "Count of Cohort by Age and Census Division")
+graph_stat_by_age_facet_cohort(cohort_proportion_cd, "Cohort Proportion of Cohort by Age and Census Division")
+graph_stat_by_age_facet_cohort(local_proportion_cd, "Local Proportion of Cohort by Age and Census Division")
+graph_stat_by_age_facet_cohort(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
 ```
 
 ## Toronto CMA by Year
-```
-cma_1981 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA1981.gpkg")
-cma_1986 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA1986.gpkg")
-cma_1991 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA1991.gpkg")
-cma_1996 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA1996.gpkg")
-cma_2001 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA2001.gpkg")
-cma_2006 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA2006.gpkg")
-cma_2011 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA2011.gpkg")
-cma_2016 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA2016.gpkg")
-cma_2021 = read_sf("./data/boundaries/cma-boundaries/TorontoCMA2021.gpkg")
-
+```{r}
 toronto_bbox <- c(left = -81.210938, bottom = 43.085005, right = -77.736511, top = 44.337667)
 # -81.210938,43.085005,-77.736511,44.337667
 # https://bboxfinder.com/#0.000000,0.000000,0.000000,0.000000
-background_tiles <- get_stadiamap(toronto_bbox, zoom = 12, maptype = "stamen_toner_lite") %>% ggmap()
-#  ℹ © Stadia Maps © Stamen Design © OpenMapTiles © OpenStreetMap contributors.
 
 # READ DATA
 cma_all_years = read_sf("./data/boundaries/cma-boundaries/AllTorontoCMABoundaryYears.gpkg")
 cma_all_years <- transform(cma_all_years, year = as.character(year))
+# roads <- read_sf("./data/ontario-road-network-element/TorontoCMARoads.gpkg")
+census_subdivisions <- read_sf("./data/boundaries/csd.gpkg")
 
-# get osm data
-# https://bernhardbieri.ch/blog/2023-01-28-mapmaking-with-r-and-openstreetmaps/
-to_osmborders <- getbb("toronto on", format_out = "sf_polygon")
-
-streets = <- getbb("toronto on") |>
-  opq() |>
-  add_osm_feature(key = "highway",
-                  value = c("motorway", "primary", 
-                            "secondary", "tertiary"))
-|>
-  osmdata_sf()
-  
-streets <- streets$osm_lines |>
-  st_intersections(to_osmborders)
-  
-  
-  
-toronto_bbox <- c(left = -81.210938, bottom = 43.085005, right = -77.736511, top = 44.337667)
-
-
-toronto_osm <- get_openstreetmap(
-  bbox = toronto_bbox,
-  scale = 606250,
-  format = c("png"),
-  messaging = FALSE,
-  urlonly = FALSE,
-  filename = NULL,
-  color = c("color", "bw"))
-  
 # MAKE MAP
 # https://r-graph-gallery.com/327-chloropleth-map-from-geojson-with-ggplot2.html
 cma_map <- ggplot(cma_all_years) +
-  geom_sf(data = streets)
-  geom_sf(aes(color=year), alpha=0) +
+  geom_sf(data = census_subdivisions, linewidth = 0.5, alpha = 0) +
+  geom_sf(aes(color=year), linewidth = 1, alpha=0) +
+  geom_label_repel(
+    data = census_subdivisions,
+    aes(label = CSDNAME, geometry = geom),
+    stat = "sf_coordinates", seed = 4321,
+    size = 3
+      ) +
   theme_void() + 
   scale_colour_discrete(aesthetics = "colour") +
-  labs(color= "Census Year") +
+  labs(color= "Census Year")
   
-
 cma_map
 
 ```

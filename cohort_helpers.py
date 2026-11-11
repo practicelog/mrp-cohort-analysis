@@ -1,3 +1,6 @@
+FIRST_CENSUS_YEAR = 1986
+LAST_CENSUS_YEAR = 2021
+
 def get_age_and_cohort_dictionaries(year):
     floor_ages = range(0,100,5)
     cieling_ages = [x + 4 for x in floor_ages]
@@ -13,4 +16,4 @@ def get_age_and_cohort_dictionaries(year):
     return ages_cohort, cohort_ages
 
 def get_years_range():
-    return range(1981,2022, 5)
+    return range(FIRST_CENSUS_YEAR,LAST_CENSUS_YEAR + 1, 5)
