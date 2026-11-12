@@ -83,8 +83,8 @@ graph_stat_by_age_facet_cohort(local_proportion_cd, "Local Proportion of Cohort 
 graph_stat_by_age_facet_cohort(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
 ```
 
-# facet wrap
-```{r}
+# characteristic graphs
+```{r fig.width=9, fig.height=6}
 characteristics = c(
     'commute_non_auto',
     'commute_walk',
@@ -93,24 +93,27 @@ characteristics = c(
     'single_detached',
     'non_family_hhlds',
     'rental',
-    'dwell_bedrooms_0_to_1')
+    'dwell_bedrooms_0_to_1',
+    'pop_density_per_km',
+    'dwell_density_per_km')
 
 statistics = c("count", 'local_proportion', 'cohort_proportion', 'location_quotient')
 for(characteristic in characteristics) {
+  print(paste('Graphing', characteristic))
   for(stat in statistics){
     data_fname = paste("./data/output/" , characteristic , "/" , characteristic , "_" , stat , ".csv", sep="")
     title = paste(stat , " of " , characteristic , " quantile (relative to 2021) by age and cohort", sep="")
     data = read.csv(data_fname)
     
-    geo_graph_fname = paste('./data/output/', characteristic, '/', characteristic, "_", stat, "_quantile_facet_geo.png", sep="")
+    graph_fname = paste('./data/output/', characteristic, '/', characteristic, "_", stat, "_quantile_facet_geo.png", sep="")
     p1 <- graph_stat_by_age_facet_geo(data, title)
-    png(filename=geo_graph_fname)
+    png(filename=graph_fname, width = 2700, height = 1800, units = "px", res=300)
     plot(p1)
     dev.off()
     
-    cohort_graph_fname = paste('./data/output/', characteristic, '/', characteristic, "_", stat, "_quantile_facet_cohort.png", sep="")
+    graph_fname = paste('./data/output/', characteristic, '/', characteristic, "_", stat, "_quantile_facet_cohort.png", sep="")
     p2 <- graph_stat_by_age_facet_cohort(data, title)
-    png(filename=cohort_graph_fname)
+    png(filename=graph_fname, width = 2700, height = 1800, units = "px", res=300)
     plot(p2)
     dev.off()
   }

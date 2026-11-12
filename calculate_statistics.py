@@ -1,6 +1,6 @@
 import pandas as pd
 import geopandas as gpd
-# import numpy as np
+import numpy as np
 import cohort_helpers
 import matplotlib.pyplot as plt
 import numpy as np
@@ -16,6 +16,14 @@ QUANTILE = 4
 def calculate_ct_characteristic_rates(year):
     counts = pd.read_csv(filename_helpers.get_ct_characteristic_adjusted_counts_fname(year),
                          dtype={'ctuid_2021' : 'str'})
+    # read area for population density
+    census_tract_areas_2021 = pd.read_csv(filename_helpers.get_ct_geo_lookup_table_fname('area_km'),
+                                       dtype={'ctuid_2021' : 'str'})
+    counts = pd.merge(left=counts,
+                      right=census_tract_areas_2021,
+                      on='ctuid_2021',
+                      how='left')
+    
     counts = counts.set_index('ctuid_2021')
     for col in counts.columns:
         counts[col] = pd.to_numeric(counts[col], errors='coerce')
@@ -32,12 +40,7 @@ def calculate_ct_characteristic_rates(year):
         rates['dwell_bedrooms_0_to_1'] = counts['dwell_bedrooms_0_to_1'] / counts['dwell_total']
 
     # Calculate population density
-    census_tract_areas_2021 = pd.read_csv(filename_helpers.get_ct_geo_lookup_table_fname('area_km'),
-                                       dtype={'ctuid_2021' : 'str'})
-    counts = pd.merge(left=counts,
-                      right=census_tract_areas_2021,
-                      on='ctuid_2021',
-                      how='left')
+
     rates['pop_density_per_km'] = counts['pop_total'] / counts['area_km']
     rates['dwell_density_per_km'] = counts['dwell_total'] / counts['area_km']
     
@@ -57,6 +60,9 @@ def apply_reference_quantiles(rates, year, reference_year=2021):
     quantile_labels = ['census_tract_quantile_' + str(x) for x in range(QUANTILE)]
     for col in rates:
         labels, reference_bins = pd.qcut(reference_rates[col], QUANTILE, retbins=True)
+        reference_bins_fname = filename_helpers.get_quantile_reference_bins_fname(col, reference_year)
+        print("Saving reference bins for", col, "quantiles to", reference_bins_fname)
+        np.savetxt(reference_bins_fname, reference_bins, delimiter=",")
         quantiles[col] = pd.cut(rates[col], reference_bins, labels=quantile_labels)
     quantiles.to_csv(filename_helpers.get_ct_characteristic_adjusted_relative_quantiles_fname(year))
     return quantiles

@@ -15,7 +15,7 @@ def create_ct_area_lookup_table():
     gdf = get_shp('ct')
     lookup_table = gdf[['CTUID', 'LANDAREA']]
     lookup_table = lookup_table.rename({'CTUID' : "ctuid_2021",
-                                        'LANDAREA' : 'area_km'})
+                                        'LANDAREA' : 'area_km'}, axis=1)
     fname = filename_helpers.get_ct_geo_lookup_table_fname('area_km')
     print("Saving census tract area lookup table to", fname)
     lookup_table.to_csv(fname)
