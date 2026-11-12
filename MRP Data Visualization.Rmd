@@ -50,7 +50,7 @@ graph_stat_by_age_facet_geo <- function(data, title) {
     facet_wrap(~geo_title, scale="fixed") +
     labs(x="Age (Youngest in Cohort)")
   
-  plot + theme_minimal()
+  return(plot + theme_minimal())
 }
 
 
@@ -74,7 +74,7 @@ graph_stat_by_age_facet_cohort <- function(data, title) {
     facet_wrap(~cohort, scale="fixed") +
     labs(x="Age (Youngest in Cohort)")
   
-  plot + theme_minimal()
+  return(plot + theme_minimal())  
 }
 
 graph_stat_by_age_facet_cohort(count_cd, "Count of Cohort by Age and Census Division")
@@ -82,6 +82,41 @@ graph_stat_by_age_facet_cohort(cohort_proportion_cd, "Cohort Proportion of Cohor
 graph_stat_by_age_facet_cohort(local_proportion_cd, "Local Proportion of Cohort by Age and Census Division")
 graph_stat_by_age_facet_cohort(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
 ```
+
+# facet wrap
+```{r}
+characteristics = c(
+    'commute_non_auto',
+    'commute_walk',
+    'recent_migrants_outside_canada',
+    'non_movers',
+    'single_detached',
+    'non_family_hhlds',
+    'rental',
+    'dwell_bedrooms_0_to_1')
+
+statistics = c("count", 'local_proportion', 'cohort_proportion', 'location_quotient')
+for(characteristic in characteristics) {
+  for(stat in statistics){
+    data_fname = paste("./data/output/" , characteristic , "/" , characteristic , "_" , stat , ".csv", sep="")
+    title = paste(stat , " of " , characteristic , " quantile (relative to 2021) by age and cohort", sep="")
+    data = read.csv(data_fname)
+    
+    geo_graph_fname = paste('./data/output/', characteristic, '/', characteristic, "_", stat, "_quantile_facet_geo.png", sep="")
+    p1 <- graph_stat_by_age_facet_geo(data, title)
+    png(filename=geo_graph_fname)
+    plot(p1)
+    dev.off()
+    
+    cohort_graph_fname = paste('./data/output/', characteristic, '/', characteristic, "_", stat, "_quantile_facet_cohort.png", sep="")
+    p2 <- graph_stat_by_age_facet_cohort(data, title)
+    png(filename=cohort_graph_fname)
+    plot(p2)
+    dev.off()
+  }
+}
+```
+
 ##facet grid cohort and geo
 ```{r}
 graph_stat_by_age_facet_grid <- function(data, title) {
@@ -104,6 +139,7 @@ graph_stat_by_age_facet_grid(cohort_proportion_cd, "Cohort Proportion of Cohort 
 graph_stat_by_age_facet_grid(local_proportion_cd, "Local Proportion of Cohort by Age and Census Division")
 graph_stat_by_age_facet_grid(location_quotient_cd, "Location Quotient of Cohort by Age and Census Division")
 ```
+
 ## Toronto CMA by Year
 ```{r}
 # toronto_bbox <- c(left = -81.210938, bottom = 43.085005, right = -77.736511, top = 44.337667)

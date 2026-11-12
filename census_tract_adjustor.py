@@ -16,6 +16,8 @@ def get_crosswalk_table(year, cma_code='535'):
     return crosswalk_table
 
 def adjust_census_tract_characteristics_to_2021(year):
+    if(year == 2021):
+        return 
     crosswalk_table = get_crosswalk_table(year)
     # Read census tract characteristic data
     ct_characteristics_raw = pd.read_csv(filename_helpers.get_ct_characteristics_raw_data_fname(year), 
@@ -67,7 +69,8 @@ def adjust_census_tract_characteristics_to_2021(year):
     #                        'dwell_bedrooms_0_to_1', 'dwell_bedrooms_2', 'dwell_bedrooms_3', 'dwell_bedrooms_4_plus',
     #                        'dwell_cost_tenant', 'dwell_cost_owner',]
 
-adjust_census_tract_characteristics_to_2021(2016)
+for year in cohort_helpers.get_years_range():
+    adjust_census_tract_characteristics_to_2021(year)
 
 def create_merge_errors_folium_map(pop_merge_errors_collector):
     print("Mapping merge errors")

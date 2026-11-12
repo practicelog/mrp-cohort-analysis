@@ -11,6 +11,17 @@ def get_shp(geo):
     print("Reading shapefile for", geo, "from", shp_fname)
     return gpd.read_file(shp_fname)
 
+def create_ct_area_lookup_table():
+    gdf = get_shp('ct')
+    lookup_table = gdf[['CTUID', 'LANDAREA']]
+    lookup_table = lookup_table.rename({'CTUID' : "ctuid_2021",
+                                        'LANDAREA' : 'area_km'})
+    fname = filename_helpers.get_ct_geo_lookup_table_fname('area_km')
+    print("Saving census tract area lookup table to", fname)
+    lookup_table.to_csv(fname)
+
+create_ct_area_lookup_table()
+
 def clip_boundaries_to_toronto_cma():
     # Get the Toronto CMA boundary 
     all_cma = get_shp('cma')

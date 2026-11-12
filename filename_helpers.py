@@ -22,8 +22,17 @@ geo_titles = {
     'toronto' : 'City of Toronto'
 }
 
-geo_colnames = {
-    
+characteristic_colnames = {
+    'commute_non_auto' : 'Non-Auto Commute',
+    'commute_walk' : 'Walking Commute',
+    'recent_migrants_outside_canada' : 'Moved from Outside Canada (5 years)',
+    'non_movers' : 'Did Not Move (5 years)',
+    'single_detached' : 'Single-Detached Housing',
+    'non_family_hhlds' : 'Non- Census-Family Households',
+    'rental' : 'Rental Dwellings',
+    'dwell_bedrooms_0_to_1' : 'Studio and One Bedroom Dwellings',
+    'pop_density_per_km' : 'Population Density per sq-km',
+    'dwell_density_per_km' : 'Dwelling Density per sq-km'
 }
 
 def get_shp_filename(geo):
@@ -65,7 +74,10 @@ def get_all_counts_data_fname():
     return check_and_make_folders_for('./data/output/','all_adjusted_cohort_counts_ct.csv')
 
 def get_stat_fname(stat_type, geo_name):
-    geo_label = geo_titles[geo_name]
+    if geo_name in geo_titles:
+        geo_label = geo_titles[geo_name]
+    else:
+        geo_label = geo_name
     return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(' ', '-') + "/", 
                             geo_label.lower().replace(" ", '_') + "_" + stat_type.lower().replace(' ', '_') + ".csv" )
 
@@ -95,3 +107,6 @@ def get_ct_characteristic_adjusted_in_year_quantiles_fname(year):
 
 def get_ct_characteristic_adjusted_relative_quantiles_fname(year):
     return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_relative_quantiles_' + str(year) + '.csv')
+
+def get_all_characteristic_quantiles_fname():
+    return check_and_make_folders_for('./data/output/','all_relative_quantiles_ct_characteristics.csv')

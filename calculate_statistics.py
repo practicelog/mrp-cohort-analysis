@@ -17,14 +17,30 @@ def calculate_ct_characteristic_rates(year):
     counts = pd.read_csv(filename_helpers.get_ct_characteristic_adjusted_counts_fname(year),
                          dtype={'ctuid_2021' : 'str'})
     counts = counts.set_index('ctuid_2021')
+    for col in counts.columns:
+        counts[col] = pd.to_numeric(counts[col], errors='coerce')
     rates = counts[[]]
-    rates['commute_non_auto'] = counts[['commute_transit', 'commute_walk', 'commute_bicycle', 'commute_other']].sum(axis=1) / counts['commute_total']
-    rates['commute_walk'] = counts['commute_walk'] / counts['commute_total']
+    if 'commute_total' in counts.columns:
+        rates['commute_non_auto'] = counts[['commute_transit', 'commute_walk', 'commute_bicycle', 'commute_other']].sum(axis=1) / counts['commute_total']
+        rates['commute_walk'] = counts['commute_walk'] / counts['commute_total']
     rates['recent_migrants_outside_canada'] = counts['mobility_status_outside_canada'] / counts['pop_total']
     rates['non_movers'] = counts['mobility_status_non_movers'] / counts['pop_total']
     rates['single_detached'] = counts['dwell_structure_single_detached'] / counts['dwell_total']
     rates['non_family_hhlds'] = counts['hhld_families_non_family']
     rates['rental'] = counts['dwell_tenure_tenant'] / counts['dwell_total']
+    if 'dwell_bedrooms_0_to_1' in counts.columns:
+        rates['dwell_bedrooms_0_to_1'] = counts['dwell_bedrooms_0_to_1'] / counts['dwell_total']
+
+    # Calculate population density
+    census_tract_areas_2021 = pd.read_csv(filename_helpers.get_ct_geo_lookup_table_fname('area_km'),
+                                       dtype={'ctuid_2021' : 'str'})
+    counts = pd.merge(left=counts,
+                      right=census_tract_areas_2021,
+                      on='ctuid_2021',
+                      how='left')
+    rates['pop_density_per_km'] = counts['pop_total'] / counts['area_km']
+    rates['dwell_density_per_km'] = counts['dwell_total'] / counts['area_km']
+    
     rates.to_csv(filename_helpers.get_ct_characteristic_adjusted_rates_fname(year))
     return rates
 
@@ -38,15 +54,39 @@ def calculate_in_year_quantiles(rates, year):
 def apply_reference_quantiles(rates, year, reference_year=2021):
     reference_rates = calculate_ct_characteristic_rates(reference_year)
     quantiles = rates[[]]
-    for col in reference_rates:
-        labels, reference_bins = pd.qcut(reference_rates, QUANTILE, retbins=True)
-        quantiles[col] = pd.cut(rates[col], reference_bins)
-    print(quantiles)
+    quantile_labels = ['census_tract_quantile_' + str(x) for x in range(QUANTILE)]
+    for col in rates:
+        labels, reference_bins = pd.qcut(reference_rates[col], QUANTILE, retbins=True)
+        quantiles[col] = pd.cut(rates[col], reference_bins, labels=quantile_labels)
     quantiles.to_csv(filename_helpers.get_ct_characteristic_adjusted_relative_quantiles_fname(year))
+    return quantiles
 
-rates_2016 = calculate_ct_characteristic_rates(2016)
-apply_reference_quantiles(rates_2016, 2016)
+def create_characteristic_lookup_tables():
+    colnames = ['ctuid_2021', 'census_year'] + list(filename_helpers.characteristic_colnames.keys())
+    all_quantiles_collector = pd.DataFrame(columns=colnames)
 
+    for year in cohort_helpers.get_years_range():
+        rates = calculate_ct_characteristic_rates(year)
+        calculate_in_year_quantiles(rates, year)
+        quantiles = apply_reference_quantiles(rates, year, reference_year=2021)
+        quantiles['ctuid_2021'] = quantiles.index
+        quantiles['census_year'] = year
+        all_quantiles_collector = pd.concat([all_quantiles_collector, quantiles.reset_index(drop=True)], axis=0)
+
+    all_quantiles_collector.to_csv(filename_helpers.get_all_characteristic_quantiles_fname())
+
+    all_quantiles_collector = all_quantiles_collector.set_index(['ctuid_2021', 'census_year'])
+    for col in all_quantiles_collector.columns:
+        fname = filename_helpers.get_ct_geo_lookup_table_fname(col)
+        lookup_series = all_quantiles_collector[col]
+        lookup_series = lookup_series.rename('geo_name')
+        lookup_name = lookup_series.rename('geo_title')
+        lookup_table = pd.concat([lookup_series, lookup_name],axis=1) # same values for now
+        lookup_table.to_csv(fname)
+
+create_characteristic_lookup_tables()
+
+# population counts
 def concatenate_all_data():
     all_data = pd.DataFrame(columns=['census_year', 'cohort', 'ctuid_2021', 'statistic'])   # collector table
 
@@ -90,9 +130,14 @@ def calculate_statistics(all_data, geo_name):
     else:
         geo_lookup_table = pd.read_csv(filename_helpers.get_ct_geo_lookup_table_fname(geo_name),
                                        dtype={'ctuid_2021' : 'str'})
-        all_data = pd.merge(left=all_data,
-                            right=geo_lookup_table,
-                            on='ctuid_2021')
+        if 'census_year' in geo_lookup_table.columns:
+            all_data = pd.merge(left=all_data,
+                                right=geo_lookup_table,
+                                on=['ctuid_2021', 'census_year'])
+        else:
+            all_data = pd.merge(left=all_data,
+                                right=geo_lookup_table,
+                                on='ctuid_2021')
         all_data = all_data.set_index(['census_year', 'cohort', 'ctuid_2021', 'geo_name', 'geo_title'])
         all_data = all_data.groupby(level=['census_year', 'cohort', 'geo_name', 'geo_title']).sum()
 
@@ -120,8 +165,17 @@ def calculate_statistics(all_data, geo_name):
     location_quotients.to_csv(location_quotients_fname)
 
     print("Calculating proportions of cohort")
-    proportions = all_data / cohort_in_cma
+    cohort_proportions = all_data / cohort_in_cma
 
-    proportions_fname = filename_helpers.get_stat_fname('Proportion', geo_name)
-    print("Saving proportions to", proportions_fname)
-    proportions.to_csv(proportions_fname)
+    proportions_fname = filename_helpers.get_stat_fname('Cohort Proportion', geo_name)
+    print("Saving cohort proportions to", proportions_fname)
+    cohort_proportions.to_csv(proportions_fname)
+
+all_data = concatenate_all_data()
+# for geo_name in filename_helpers.geo_titles:
+#     if (geo_name != 'cma'):
+#         calculate_statistics(all_data, geo_name)
+
+for characteristic in filename_helpers.characteristic_colnames:
+    calculate_statistics(all_data, characteristic)
+
