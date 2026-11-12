@@ -80,3 +80,18 @@ def get_flat_map_fname(stat_type, geo_label, cohort, year):
 def get_folium_map_fname(stat_type, geo_label, cohort):
     return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(" ", '-') + "/" + stat_type.lower().replace(' ', '-')  + "/folium/",
                                       stat_type.lower().replace(' ', '_') + "_" + cohort + ".html")
+
+def get_ct_characteristics_raw_data_fname(year):
+    return "./data/uoft-census-analyzer-raw/ct-characteristics/Census Characteristics Formatting - " + str(year) + ".csv"
+
+def get_ct_characteristic_adjusted_counts_fname(year):
+    return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_counts_' + str(year) +".csv")
+
+def get_ct_characteristic_adjusted_rates_fname(year):
+    return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_rates_' + str(year) +".csv")
+
+def get_ct_characteristic_adjusted_in_year_quantiles_fname(year):
+    return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_in_year_quantiles_' + str(year) + '.csv')
+
+def get_ct_characteristic_adjusted_relative_quantiles_fname(year):
+    return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_relative_quantiles_' + str(year) + '.csv')

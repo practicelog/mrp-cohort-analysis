@@ -9,9 +9,43 @@ import folium
 import branca.colormap as cm
 import filename_helpers
 
+QUANTILE = 4
 # TODO: check that it's dividing by the total pop for the ct in the census, not just the age groups present in the table
 
 # Step 1: Read adjusted cohort counts by census tract into a collector table
+def calculate_ct_characteristic_rates(year):
+    counts = pd.read_csv(filename_helpers.get_ct_characteristic_adjusted_counts_fname(year),
+                         dtype={'ctuid_2021' : 'str'})
+    counts = counts.set_index('ctuid_2021')
+    rates = counts[[]]
+    rates['commute_non_auto'] = counts[['commute_transit', 'commute_walk', 'commute_bicycle', 'commute_other']].sum(axis=1) / counts['commute_total']
+    rates['commute_walk'] = counts['commute_walk'] / counts['commute_total']
+    rates['recent_migrants_outside_canada'] = counts['mobility_status_outside_canada'] / counts['pop_total']
+    rates['non_movers'] = counts['mobility_status_non_movers'] / counts['pop_total']
+    rates['single_detached'] = counts['dwell_structure_single_detached'] / counts['dwell_total']
+    rates['non_family_hhlds'] = counts['hhld_families_non_family']
+    rates['rental'] = counts['dwell_tenure_tenant'] / counts['dwell_total']
+    rates.to_csv(filename_helpers.get_ct_characteristic_adjusted_rates_fname(year))
+    return rates
+
+def calculate_in_year_quantiles(rates, year):
+    in_year_quantiles = rates[[]]
+    for col in rates:
+        in_year_quantiles[col] = pd.qcut(rates[col], QUANTILE, labels=False)
+    in_year_quantiles.to_csv(filename_helpers.get_ct_characteristic_adjusted_in_year_quantiles_fname(year))
+    return in_year_quantiles
+
+def apply_reference_quantiles(rates, year, reference_year=2021):
+    reference_rates = calculate_ct_characteristic_rates(reference_year)
+    quantiles = rates[[]]
+    for col in reference_rates:
+        labels, reference_bins = pd.qcut(reference_rates, QUANTILE, retbins=True)
+        quantiles[col] = pd.cut(rates[col], reference_bins)
+    print(quantiles)
+    quantiles.to_csv(filename_helpers.get_ct_characteristic_adjusted_relative_quantiles_fname(year))
+
+rates_2016 = calculate_ct_characteristic_rates(2016)
+apply_reference_quantiles(rates_2016, 2016)
 
 def concatenate_all_data():
     all_data = pd.DataFrame(columns=['census_year', 'cohort', 'ctuid_2021', 'statistic'])   # collector table

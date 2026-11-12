@@ -2,5 +2,6 @@ data
 __pycache__
 .Rproj.user
 .Rhistory
+.RData
 MRP-Data-Visualization.log
 MRP-Data-Visualization.tex

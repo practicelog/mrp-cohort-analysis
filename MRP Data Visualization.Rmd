@@ -106,7 +106,7 @@ graph_stat_by_age_facet_grid(location_quotient_cd, "Location Quotient of Cohort 
 ```
 ## Toronto CMA by Year
 ```{r}
-toronto_bbox <- c(left = -81.210938, bottom = 43.085005, right = -77.736511, top = 44.337667)
+# toronto_bbox <- c(left = -81.210938, bottom = 43.085005, right = -77.736511, top = 44.337667)
 # -81.210938,43.085005,-77.736511,44.337667
 # https://bboxfinder.com/#0.000000,0.000000,0.000000,0.000000
 
