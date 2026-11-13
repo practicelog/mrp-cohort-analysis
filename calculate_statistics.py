@@ -1,16 +1,10 @@
 import pandas as pd
-import geopandas as gpd
 import numpy as np
 import cohort_helpers
-import matplotlib.pyplot as plt
 import numpy as np
-import matplotlib.animation as animation
-import folium
-import branca.colormap as cm
 import filename_helpers
 
 QUANTILE = 4
-# TODO: check that it's dividing by the total pop for the ct in the census, not just the age groups present in the table
 
 # Step 1: Read adjusted cohort counts by census tract into a collector table
 def calculate_ct_characteristic_rates(year):
@@ -50,7 +44,7 @@ def calculate_ct_characteristic_rates(year):
 def calculate_in_year_quantiles(rates, year):
     in_year_quantiles = rates[[]]
     for col in rates:
-        in_year_quantiles[col] = pd.qcut(rates[col], QUANTILE, labels=False)
+        in_year_quantiles[col] = pd.qcut(rates[col], QUANTILE, labels=False, duplicates='drop')
     in_year_quantiles.to_csv(filename_helpers.get_ct_characteristic_adjusted_in_year_quantiles_fname(year))
     return in_year_quantiles
 
@@ -62,7 +56,8 @@ def apply_reference_quantiles(rates, year, reference_year=2021):
         labels, reference_bins = pd.qcut(reference_rates[col], QUANTILE, retbins=True)
         reference_bins_fname = filename_helpers.get_quantile_reference_bins_fname(col, reference_year)
         print("Saving reference bins for", col, "quantiles to", reference_bins_fname)
-        np.savetxt(reference_bins_fname, reference_bins, delimiter=",")
+        reference_bins = np.round(reference_bins,decimals=4)
+        np.savetxt(reference_bins_fname, reference_bins, delimiter=",", fmt='%1.4f')
         quantiles[col] = pd.cut(rates[col], reference_bins, labels=quantile_labels)
     quantiles.to_csv(filename_helpers.get_ct_characteristic_adjusted_relative_quantiles_fname(year))
     return quantiles

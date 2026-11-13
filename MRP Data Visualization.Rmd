@@ -95,11 +95,15 @@ characteristics = c(
     'rental',
     'dwell_bedrooms_0_to_1',
     'pop_density_per_km',
-    'dwell_density_per_km')
+    'dwell_density_per_km',
+    'census_division',
+    'census_subdivision')
 
 statistics = c("count", 'local_proportion', 'cohort_proportion', 'location_quotient')
 for(characteristic in characteristics) {
   print(paste('Graphing', characteristic))
+  reference_table_fname = paste("./data/output/" , characteristic , "/" , characteristic , "_reference_quantile_bins_2021.csv", sep="")
+  reference_table = read.csv(reference_table_fname)
   for(stat in statistics){
     data_fname = paste("./data/output/" , characteristic , "/" , characteristic , "_" , stat , ".csv", sep="")
     title = paste(stat , " of " , characteristic , " quantile (relative to 2021) by age and cohort", sep="")

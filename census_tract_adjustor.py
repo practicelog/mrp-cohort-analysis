@@ -16,42 +16,43 @@ def get_crosswalk_table(year, cma_code='535'):
     return crosswalk_table
 
 def adjust_census_tract_characteristics_to_2021(year):
-    if(year == 2021):
-        return 
-    crosswalk_table = get_crosswalk_table(year)
-    # Read census tract characteristic data
     ct_characteristics_raw = pd.read_csv(filename_helpers.get_ct_characteristics_raw_data_fname(year), 
-                                            dtype={'source_ctuid' : 'str'})
-    ct_characteristics_merged = pd.merge(left=ct_characteristics_raw,
-                                            right=crosswalk_table,
-                                            how="right",
-                                            left_on="source_ctuid",
-                                            right_on="source_ctuid",
-                                            indicator=True)
-    ct_characteristics_merged = ct_characteristics_merged.set_index(['source_ctuid', 'target_ctuid'])
-    ct_characteristics_merged = ct_characteristics_merged.fillna(np.nan)
-    ct_characteristics_adjusted = ct_characteristics_merged[[]]
-    pop_weighted_cols = ['pop_total', 
-                         'commute_total', 'commute_transit', 'commute_walk', 'commute_bicycle', 'commute_other',
-                         'mobility_status_non_movers', 'mobility_status_same_csd', 'mobility_status_different_csd', 'mobility_status_different_province', 'mobility_status_outside_canada']
-    dwell_weighted_cols = ['dwell_total', 'hhld_total',
-                           'dwell_structure_single_detached', 'dwell_structure_apt_5_plus_storeys',
-                           'hhld_persons_1', 'hhld_persons_4_plus',
-                           'hhld_families_non_family',
-                           'dwell_tenure_tenant',
-                           'dwell_bedrooms_0_to_1']
+                                         dtype={'source_ctuid' : 'str'})
+    if(year == 2021):
+        ct_characteristics = ct_characteristics_raw.set_index('source_ctuid')
+    else:
+        crosswalk_table = get_crosswalk_table(year)
+        # Read census tract characteristic data
+        ct_characteristics_raw = pd.read_csv(filename_helpers.get_ct_characteristics_raw_data_fname(year), 
+                                                dtype={'source_ctuid' : 'str'})
+        ct_characteristics_merged = pd.merge(left=ct_characteristics_raw,
+                                                right=crosswalk_table,
+                                                how="right",
+                                                left_on="source_ctuid",
+                                                right_on="source_ctuid",
+                                                indicator=True)
+        ct_characteristics_merged = ct_characteristics_merged.set_index(['source_ctuid', 'target_ctuid'])
+        ct_characteristics_merged = ct_characteristics_merged.fillna(np.nan)
+        ct_characteristics_adjusted = ct_characteristics_merged[[]]
+        pop_weighted_cols = ['pop_total', 
+                            'commute_total', 'commute_transit', 'commute_walk', 'commute_bicycle', 'commute_other',
+                            'mobility_status_non_movers', 'mobility_status_same_csd', 'mobility_status_different_csd', 'mobility_status_different_province', 'mobility_status_outside_canada']
+        dwell_weighted_cols = ['dwell_total', 'hhld_total',
+                            'dwell_structure_single_detached', 'dwell_structure_apt_5_plus_storeys',
+                            'hhld_persons_1', 'hhld_persons_4_plus',
+                            'hhld_families_non_family',
+                            'dwell_tenure_tenant',
+                            'dwell_bedrooms_0_to_1']
+        for col in pop_weighted_cols:
+            if col in ct_characteristics_merged.columns:
+                ct_characteristics_adjusted[col] = pd.to_numeric(ct_characteristics_merged[col], errors='coerce') * ct_characteristics_merged['w_pop']
+        
+        for col in dwell_weighted_cols:
+            if col in ct_characteristics_merged.columns:
+                ct_characteristics_adjusted[col] = pd.to_numeric(ct_characteristics_merged[col], errors='coerce') * ct_characteristics_merged['w_dwe']
 
-    for col in pop_weighted_cols:
-        if col in ct_characteristics_merged.columns:
-            ct_characteristics_adjusted[col] = pd.to_numeric(ct_characteristics_merged[col], errors='coerce') * ct_characteristics_merged['w_pop']
-    
-    for col in dwell_weighted_cols:
-        if col in ct_characteristics_merged.columns:
-            ct_characteristics_adjusted[col] = pd.to_numeric(ct_characteristics_merged[col], errors='coerce') * ct_characteristics_merged['w_dwe']
-
-    ct_characteristics = ct_characteristics_adjusted.groupby('target_ctuid').sum()
+        ct_characteristics = ct_characteristics_adjusted.groupby('target_ctuid').sum()
     ct_characteristics.index.names = ['ctuid_2021']
-
     ct_characteristics.to_csv(filename_helpers.get_ct_characteristic_adjusted_counts_fname(year))
 
 
@@ -231,9 +232,6 @@ def adjust_census_tract_populations_to_2021():
         print("Saving adjusted census tract population counts by cohort to", population_output_fname)
         population_adjusted_df.to_csv(population_output_fname)
 
-        characteristics_output_fname = filename_helpers.get_ct_characteristic_adjusted_fname(year)
-        # characteristic_adjusted_df.to_csv(characteristics_output_fname)
-
     print("Saving plot of merge indicators to", filename_helpers.get_merge_results_plot_fname())
     pop_merge_indicators_collector = pop_merge_indicators_collector.set_index(['year', 'type'])
     merge_indicators_exploded = pop_merge_indicators_collector.unstack(level='type')
@@ -247,3 +245,4 @@ def adjust_census_tract_populations_to_2021():
 
     create_merge_errors_folium_map(pop_merge_errors_collector)
 
+adjust_census_tract_populations_to_2021()

@@ -47,28 +47,28 @@ def get_geo_reference_map_fname(geo):
     return boundaries_folder + geo + '_ct_ref.png'
 
 def get_ct_geo_lookup_table_fname(geo):
-    return check_and_make_folders_for('./data/ct-lookup-tables/', 'ct_' + geo + "_lookup_table.csv")
+    return check_and_make_folders_for('./data/output/ct_lookup_tables/', 'ct_' + geo + "_lookup_table.csv")
 
 def get_age_by_ct_raw_fname(year):
-    return check_and_make_folders_for("./data/age-by-ct-raw/", str(year) + ".csv")
+    return check_and_make_folders_for("./data/age_by_ct_raw/", str(year) + ".csv")
 
 def get_cohort_by_ct_unadjusted_counts_fname(year):
-    return check_and_make_folders_for('./data/output/cohort-by-ct-unadjusted/' , str(year) + ".csv")
+    return check_and_make_folders_for('./data/output/cohort_by_ct_unadjusted/' , str(year) + ".csv")
 
 def get_crosswalk_fname(year):
-    return check_and_make_folders_for("./data/crosswalk-tables/", "ct_" + str(year) + "_2021.csv")
+    return check_and_make_folders_for("./data/crosswalk_tables/", "ct_" + str(year) + "_2021.csv")
 
 def get_cohort_by_ct_adjusted_counts_fname(year):
-    return check_and_make_folders_for('./data/output/cohort-by-ct-adjusted/', str(year) + '.csv')
+    return check_and_make_folders_for('./data/output/cohort_by_ct_adjusted/', str(year) + '.csv')
 
 def get_merge_results_plot_fname():
-    return check_and_make_folders_for('./data/output/cohort-by-ct-adjusted/','merge_results.png')
+    return check_and_make_folders_for('./data/output/cohort_by_ct_adjusted/','merge_results.png')
 
 def get_merge_errors_data_fname():
-    return check_and_make_folders_for('./data/output/cohort-by-ct-adjusted/','merge_errors.csv')
+    return check_and_make_folders_for('./data/output/cohort_by_ct_adjusted/','merge_errors.csv')
 
 def get_merge_errors_map_fname():
-    return check_and_make_folders_for('./data/output/cohort-by-ct-adjusted/','merge_errors.html')
+    return check_and_make_folders_for('./data/output/cohort_by_ct_adjusted/','merge_errors.html')
 
 def get_all_counts_data_fname():
     return check_and_make_folders_for('./data/output/','all_adjusted_cohort_counts_ct.csv')
@@ -78,42 +78,42 @@ def get_stat_fname(stat_type, geo_name):
         geo_label = geo_titles[geo_name]
     else:
         geo_label = geo_name
-    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(' ', '-') + "/", 
+    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(' ', '_') + "/", 
                             geo_label.lower().replace(" ", '_') + "_" + stat_type.lower().replace(' ', '_') + ".csv" )
 def get_quantile_reference_bins_fname(geo_name, year=2021):
     if geo_name in geo_titles:
         geo_label = geo_titles[geo_name]
     else:
         geo_label = geo_name
-    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(' ', '-') + "/", 
+    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(' ', '_') + "/", 
                                 geo_label.lower().replace(" ", '_') + "_reference_quantile_bins_" + str(year) + ".csv" )
 
 def get_graph_fname(stat_type, geo_label, plot_type, cohort):
-    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(" ", '-') + "/" + stat_type.lower().replace(' ', '-')  + "/graphs/",
+    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(" ", '_') + "/" + stat_type.lower().replace(' ', '_')  + "/graphs/",
                             stat_type.lower().replace(' ', '_') + "_" + plot_type + "_" + cohort + ".png")
 
 def get_flat_map_fname(stat_type, geo_label, cohort, year):
-    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(" ", '-') + "/" + stat_type.lower().replace(' ', '-')  + "/maps/",
+    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(" ", '_') + "/" + stat_type.lower().replace(' ', '_')  + "/maps/",
                                       stat_type.lower().replace(' ', '_') + "_" + cohort + "_in_" + str(year) + ".png")
 
 def get_folium_map_fname(stat_type, geo_label, cohort):
-    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(" ", '-') + "/" + stat_type.lower().replace(' ', '-')  + "/folium/",
+    return check_and_make_folders_for('./data/output/' + geo_label.lower().replace(" ", '_') + "/" + stat_type.lower().replace(' ', '_')  + "/folium/",
                                       stat_type.lower().replace(' ', '_') + "_" + cohort + ".html")
 
 def get_ct_characteristics_raw_data_fname(year):
     return "./data/uoft-census-analyzer-raw/ct-characteristics/Census Characteristics Formatting - " + str(year) + ".csv"
 
 def get_ct_characteristic_adjusted_counts_fname(year):
-    return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_counts_' + str(year) +".csv")
+    return check_and_make_folders_for('./data/output/ct_characteristics/', 'ct_characteristic_counts_' + str(year) +".csv")
 
 def get_ct_characteristic_adjusted_rates_fname(year):
-    return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_rates_' + str(year) +".csv")
+    return check_and_make_folders_for('./data/output/ct_characteristics/', 'ct_characteristic_rates_' + str(year) +".csv")
 
 def get_ct_characteristic_adjusted_in_year_quantiles_fname(year):
-    return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_in_year_quantiles_' + str(year) + '.csv')
+    return check_and_make_folders_for('./data/output/ct_characteristics/', 'ct_characteristic_in_year_quantiles_' + str(year) + '.csv')
 
 def get_ct_characteristic_adjusted_relative_quantiles_fname(year):
-    return check_and_make_folders_for('./data/output/ct-characteristics/', 'ct_characteristic_relative_quantiles_' + str(year) + '.csv')
+    return check_and_make_folders_for('./data/output/ct_characteristics/', 'ct_characteristic_relative_quantiles_' + str(year) + '.csv')
 
 def get_all_characteristic_quantiles_fname():
     return check_and_make_folders_for('./data/output/','all_relative_quantiles_ct_characteristics.csv')
