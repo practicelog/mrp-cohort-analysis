@@ -117,3 +117,6 @@ def get_ct_characteristic_adjusted_relative_quantiles_fname(year):
 
 def get_all_characteristic_quantiles_fname():
     return check_and_make_folders_for('./data/output/','all_relative_quantiles_ct_characteristics.csv')
+
+def get_all_characteristic_rates_fname():
+    return check_and_make_folders_for('./data/output/','all_rates_ct_characteristics.csv')

@@ -65,16 +65,20 @@ def apply_reference_quantiles(rates, year, reference_year=2021):
 def create_characteristic_lookup_tables():
     colnames = ['ctuid_2021', 'census_year'] + list(filename_helpers.characteristic_colnames.keys())
     all_quantiles_collector = pd.DataFrame(columns=colnames)
-
+    all_rates_collector = pd.DataFrame(columns=colnames)
     for year in cohort_helpers.get_years_range():
         rates = calculate_ct_characteristic_rates(year)
         calculate_in_year_quantiles(rates, year)
         quantiles = apply_reference_quantiles(rates, year, reference_year=2021)
         quantiles['ctuid_2021'] = quantiles.index
         quantiles['census_year'] = year
+        rates['ctuid_2021'] = quantiles.index
+        rates['census_year'] = year
         all_quantiles_collector = pd.concat([all_quantiles_collector, quantiles.reset_index(drop=True)], axis=0)
+        all_rates_collector = pd.concat([all_rates_collector, rates.reset_index(drop=True)], axis=0)
 
     all_quantiles_collector.to_csv(filename_helpers.get_all_characteristic_quantiles_fname())
+    all_rates_collector.to_csv(filename_helpers.get_all_characteristic_rates_fname())
 
     all_quantiles_collector = all_quantiles_collector.set_index(['ctuid_2021', 'census_year'])
     for col in all_quantiles_collector.columns:
@@ -173,9 +177,9 @@ def calculate_statistics(all_data, geo_name):
     cohort_proportions.to_csv(proportions_fname)
 
 all_data = concatenate_all_data()
-# for geo_name in filename_helpers.geo_titles:
-#     if (geo_name != 'cma'):
-#         calculate_statistics(all_data, geo_name)
+for geo_name in filename_helpers.geo_titles:
+    if (geo_name != 'cma'):
+        calculate_statistics(all_data, geo_name)
 
 for characteristic in filename_helpers.characteristic_colnames:
     calculate_statistics(all_data, characteristic)
