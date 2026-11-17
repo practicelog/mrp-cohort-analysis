@@ -18,8 +18,8 @@ geo_titles = {
     'csd' : 'Census Subdivision',   # census subdivision
     'ct' : 'Census Tract',     # census tract
     'fed' : 'Federal Electoral District',   # federal electoral district !! Not working !!
-    'church_wellesley' : 'Church-Wellesley',
-    'toronto' : 'City of Toronto'
+    # 'church_wellesley' : 'Church-Wellesley',
+    # 'toronto' : 'City of Toronto'
 }
 
 characteristic_colnames = {
@@ -106,8 +106,8 @@ def get_ct_characteristics_raw_data_fname(year):
 def get_ct_characteristic_adjusted_counts_fname(year):
     return check_and_make_folders_for('./data/output/ct_characteristics/', 'ct_characteristic_counts_' + str(year) +".csv")
 
-def get_ct_characteristic_adjusted_rates_fname(year):
-    return check_and_make_folders_for('./data/output/ct_characteristics/', 'ct_characteristic_rates_' + str(year) +".csv")
+def get_ct_characteristic_adjusted_rates_fname(year, geo):
+    return check_and_make_folders_for('./data/output/ct_characteristics/', 'ct_characteristic_rates_' + geo + "_" + str(year) +".csv")
 
 def get_ct_characteristic_adjusted_in_year_quantiles_fname(year):
     return check_and_make_folders_for('./data/output/ct_characteristics/', 'ct_characteristic_in_year_quantiles_' + str(year) + '.csv')
@@ -120,3 +120,7 @@ def get_all_characteristic_quantiles_fname():
 
 def get_all_characteristic_rates_fname():
     return check_and_make_folders_for('./data/output/','all_rates_ct_characteristics.csv')
+
+def get_total_pop_counts_fname(geo):
+    return check_and_make_folders_for('./data/output/' + geo.lower().replace(" ", '_') + '/',  
+                                      geo.lower().replace(" ", '_') + '_total_pop_counts_' + ".csv")

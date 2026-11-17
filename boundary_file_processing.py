@@ -20,8 +20,6 @@ def create_ct_area_lookup_table():
     print("Saving census tract area lookup table to", fname)
     lookup_table.to_csv(fname)
 
-
-
 def clip_boundaries_to_toronto_cma():
     # Get the Toronto CMA boundary 
     all_cma = get_shp('cma')

@@ -7,7 +7,7 @@ import filename_helpers
 QUANTILE = 4
 
 # Step 1: Read adjusted cohort counts by census tract into a collector table
-def calculate_ct_characteristic_rates(year):
+def calculate_characteristic_rates(year, geo="ct"):
     counts = pd.read_csv(filename_helpers.get_ct_characteristic_adjusted_counts_fname(year),
                          dtype={'ctuid_2021' : 'str'})
     # read area for population density
@@ -19,6 +19,19 @@ def calculate_ct_characteristic_rates(year):
                       how='left')
     
     counts = counts.set_index('ctuid_2021')
+
+    if not geo == 'ct':
+        geo_lookup_table = pd.read_csv(filename_helpers.get_ct_geo_lookup_table_fname(geo),
+                                       dtype={'ctuid_2021' : 'str'})
+        geo_lookup_table.set_index('ctuid_2021')
+        counts = pd.merge(left=counts,
+                          right=geo_lookup_table,
+                          left_index=True,
+                          right_index=True)
+        counts['ctuid_2021'] = counts.index
+        counts = counts.set_index(['ctuid_2021','geo_name', 'geo_title'])
+        counts = counts.groupby(level=['geo_name', 'geo_title']).sum()
+
     for col in counts.columns:
         counts[col] = pd.to_numeric(counts[col], errors='coerce')
     rates = counts[[]]
@@ -38,7 +51,7 @@ def calculate_ct_characteristic_rates(year):
     rates['pop_density_per_km'] = counts['pop_total'] / counts['area_km']
     rates['dwell_density_per_km'] = counts['dwell_total'] / counts['area_km']
     
-    rates.to_csv(filename_helpers.get_ct_characteristic_adjusted_rates_fname(year))
+    rates.to_csv(filename_helpers.get_ct_characteristic_adjusted_rates_fname(year, geo))
     return rates
 
 def calculate_in_year_quantiles(rates, year):
@@ -49,7 +62,7 @@ def calculate_in_year_quantiles(rates, year):
     return in_year_quantiles
 
 def apply_reference_quantiles(rates, year, reference_year=2021):
-    reference_rates = calculate_ct_characteristic_rates(reference_year)
+    reference_rates = calculate_characteristic_rates(reference_year)
     quantiles = rates[[]]
     quantile_labels = ['census_tract_quantile_' + str(x) for x in range(QUANTILE)]
     for col in rates:
@@ -67,7 +80,8 @@ def create_characteristic_lookup_tables():
     all_quantiles_collector = pd.DataFrame(columns=colnames)
     all_rates_collector = pd.DataFrame(columns=colnames)
     for year in cohort_helpers.get_years_range():
-        rates = calculate_ct_characteristic_rates(year)
+        rates = calculate_characteristic_rates(year)
+        calculate_characteristic_rates(year, 'cd')
         calculate_in_year_quantiles(rates, year)
         quantiles = apply_reference_quantiles(rates, year, reference_year=2021)
         quantiles['ctuid_2021'] = quantiles.index
@@ -128,6 +142,11 @@ def concatenate_all_data():
 
 def calculate_statistics(all_data, geo_name):
     print("Calculating statistics")
+    geo_label = ''
+    if geo_name in filename_helpers.geo_titles.keys():
+        geo_label = filename_helpers.geo_titles[geo_name]
+    else:
+        geo_label = geo_name
     if(geo_name == 'ct'):
         all_data = all_data.rename({'ctuid_2021' : 'geo_name'}, axis=1)
         all_data['geo_title'] = all_data['geo_name']
@@ -148,6 +167,7 @@ def calculate_statistics(all_data, geo_name):
 
 
     people_in_local_geo = all_data.loc[all_data.index.get_level_values('cohort') == 'all_cohorts'].droplevel('cohort')
+    people_in_local_geo.to_csv(filename_helpers.get_total_pop_counts_fname(geo_label))
     people_in_cma = people_in_local_geo.groupby(level=['census_year']).sum()
 
     all_data = all_data.drop("all_cohorts", level='cohort', axis=0)

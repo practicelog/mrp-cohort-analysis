@@ -24,20 +24,23 @@ save_plot <- function(p, fname) {
   dev.off()
 }
 
-
-```
-
-## Facet geo
-```{r}
 last_four_char_year <- function(x) {
   return(substr(x, nchar(x) - 4 + 1, nchar(x)))
 }
-  
-graph_stat_by_age_facet_geo <- function(data, title) {
+
+# GRAPHING FUNCTIONS
+
+add_age_column <- function(data) {
   data$birth_year_cieling <- sapply(data$cohort, last_four_char_year)
   data$birth_year_cieling <- as.numeric(data$birth_year_cieling)
   data$age_floor <- data$census_year - data$birth_year_cieling
-  
+  data <- data[,!names(data) %in% c('birth_year_cieling')]
+  data$cohort <- gsub("_", "-", data$cohort)
+  return(data)
+}
+
+graph_stat_by_age_facet_geo <- function(data, title) {
+  data <- add_age_column(data)
   plot <- data %>% 
     ggplot(aes(x = age_floor, y = statistic, color = cohort, group = cohort)) +
     geom_line() +
@@ -48,14 +51,9 @@ graph_stat_by_age_facet_geo <- function(data, title) {
   
   return(plot + theme_minimal())
 }
-```
-## Facet cohort
-```{r}
+
 graph_stat_by_age_facet_cohort <- function(data, title) {
-  data$birth_year_cieling <- sapply(data$cohort, last_four_char_year)
-  data$birth_year_cieling <- as.numeric(data$birth_year_cieling)
-  data$age_floor <- data$census_year - data$birth_year_cieling
-  
+  data <- add_age_column(data)
   plot <- data %>% 
     ggplot(aes(x = age_floor, y = statistic, color = geo_title, group = geo_title)) +
     geom_line() +
@@ -66,12 +64,58 @@ graph_stat_by_age_facet_cohort <- function(data, title) {
 
   return(plot + theme_minimal())  
 }
+
+graph_stat_by_age_facet_grid <- function(data, title) {
+  data <- add_age_column(data)
+  plot <- data %>% 
+    ggplot(aes(x = age_floor, y = statistic)) +
+    geom_line() +
+    ggtitle(title) +
+    facet_grid(cohort ~ geo_title, scale="fixed") +
+    labs(x="Age (Youngest in Cohort)")
+  
+  plot + theme_minimal()
+}
+
+# MAPPING FUNCTIONS
+map_ct_characteristics <- function(stats, census_tracts, stat_type) {
+  merged <- census_tracts %>%
+    right_join(stats,
+               by=c('CTUID' = 'ctuid_2021'))
+  
+  for (col in colnames(stats[,!names(stats) %in% c('ctuid_2021', 'census_year', "X")])) {
+    print(paste("Mapping", stat_type, "of", col))
+    p <- ggplot(merged) + 
+      geom_sf(aes_string(fill=col),linetype=0) +
+      facet_wrap(~census_year) +
+      theme_minimal() +
+      theme(axis.text.x = element_blank())
+   fname = paste('./data/output/ct_characteristics/', col, "_", stat_type, "_map.png", sep="")
+   save_plot(p, fname)
+  }
+}
+
+map_boundaries <- function(sf, geo_name, geo_col) {
+  geo_map <- ggplot(sf) +
+    geom_sf(aes_string(color=geo_col), linewidth = 1, alpha=0) +
+    geom_label_repel(
+      data = sf,
+      aes_string(label = geo_col, geometry = 'geom'),
+      stat = "sf_coordinates", seed = 4321,
+      size = 2
+        ) +
+      theme_minimal() +
+      theme(axis.text.x = element_blank())
+  geo_map_fname = paste('./data/output/', geo_name, '_boundary_map_2021.png',sep="")  
+  save_plot(geo_map, geo_map_fname)
+}
 ```
+
 # correlation coefficients for ct characteristics
 ```{r}
 years <- c(1986,1991,1996,2001,2006,2011,2016,2021)
 for(year in years) {
-  rates_fname <- paste('./data/output/ct_characteristics/ct_characteristic_rates_', year, '.csv', sep="")
+  rates_fname <- paste('./data/output/ct_characteristics/ct_characteristic_rates_ct_', year, '.csv', sep="")
   data <- read.csv(rates_fname)
   data <- data[,!names(data) %in% c('ctuid_2021')]
   data <- scale(data)
@@ -94,22 +138,6 @@ for(year in years) {
 
 # maps of variables?
 ```{r}
-map_ct_characteristics <- function(stats, census_tracts, stat_type) {
-  merged <- census_tracts %>%
-    right_join(stats,
-               by=c('CTUID' = 'ctuid_2021'))
-  
-  for (col in colnames(stats[,!names(stats) %in% c('ctuid_2021', 'census_year', "X")])) {
-    print(paste("Mapping", stat_type, "of", col))
-    p <- ggplot(merged) + 
-      geom_sf(aes_string(fill=col)) +
-      facet_wrap(~census_year) +
-      theme_minimal() +
-      theme(axis.text.x = element_blank())
-   fname = paste('./data/output/ct_characteristics/', col, "_", stat_type, "_map.png", sep="")
-   save_plot(p, fname)
-  }
-}
 
 quantiles_fname = "./data/output/all_relative_quantiles_ct_characteristics.csv"
 rates_fname = "./data/output/all_rates_ct_characteristics.csv"
@@ -121,8 +149,8 @@ census_tracts <- read_sf(census_tracts_fname)
 
 map_ct_characteristics(quantiles, census_tracts, 'quantiles')
 map_ct_characteristics(rates, census_tracts, 'rates')
-
 ```
+
 ## maps of geographies
 ```{r}
 census_tracts_fname = "./data/boundaries/ct.gpkg"
@@ -131,26 +159,11 @@ census_tracts <- read_sf(census_tracts_fname)
 census_divisions_fname = "./data/boundaries/cd.gpkg"
 census_divisions <- read_sf(census_divisions_fname)
 
-map_boundaries <- function(sf, geo_name, geo_col) {
-  geo_map <- ggplot(sf) +
-    geom_sf(aes_string(color=geo_col), linewidth = 1, alpha=0) +
-    geom_label_repel(
-      data = sf,
-      aes_string(label = geo_col, geometry = 'geom'),
-      stat = "sf_coordinates", seed = 4321,
-      size = 2
-        ) +
-      theme_minimal() +
-      theme(axis.text.x = element_blank())
-  geo_map_fname = paste('./data/output/', geo_name, '_boundary_map_2021.png',sep="")  
-  save_plot(geo_map, geo_map_fname)
-}
-
 map_boundaries(census_divisions, 'census_division', 'CDNAME')
 ```
 
 
-# make graphs
+# statistic graphs
 ```{r fig.width=9, fig.height=6}
 characteristics = c(
     'commute_non_auto',
@@ -162,8 +175,10 @@ characteristics = c(
     'rental',
     'dwell_bedrooms_0_to_1',
     'pop_density_per_km',
-    'dwell_density_per_km','census_division',
-    'census_subdivision')
+    'dwell_density_per_km',
+    'census_division',
+    'census_subdivision',
+    'census_tract')
 
 statistics = c("count", 'local_proportion', 'cohort_proportion', 'location_quotient')
 for(characteristic in characteristics) {
@@ -185,34 +200,9 @@ for(characteristic in characteristics) {
   }
 }
 
-geos = c(
-    'census_division',
-    'census_subdivision')
 ```
 
-##facet grid cohort and geo
-```{r}
-graph_stat_by_age_facet_grid <- function(data, title) {
-  data$birth_year_cieling <- sapply(data$cohort, last_four_char_year)
-  data$birth_year_cieling <- as.numeric(data$birth_year_cieling)
-  data$age_floor <- data$census_year - data$birth_year_cieling
-  
-  plot <- data %>% 
-    ggplot(aes(x = age_floor, y = statistic)) +
-    geom_line() +
-    ggtitle(title) +
-    facet_grid(cohort ~ geo_title, scale="fixed") +
-    labs(x="Age (Youngest in Cohort)")
-  
-  plot + theme_minimal()
-}
-```
-
-
-
-
-
-## Toronto CMA by Year
+# Map Toronto CMA Boundaries by Year
 ```{r}
 # toronto_bbox <- c(left = -81.210938, bottom = 43.085005, right = -77.736511, top = 44.337667)
 # -81.210938,43.085005,-77.736511,44.337667
@@ -243,3 +233,98 @@ cma_map_fname = './data/output/cma_boundary_map_years.png'
 save_plot(cma_map, cma_map_fname)
 
 ```
+
+# Histogram of characteristics
+```{r}
+
+ct_local_proportion = read.csv('./data/output/census_tract/census_tract_local_proportion.csv',
+                     colClasses=c("geo_name" = "character",
+                                  "geo_title" = "character"))
+
+ct_local_proportion <- add_age_column(ct_local_proportion)
+ct_local_proportion$census_year <- as.factor(ct_local_proportion$census_year)
+
+hist_plot <- ggplot(ct_local_proportion,
+                    aes(statistic, colour=cohort)) +
+  geom_freqpoly(binwidth=0.025) +
+  facet_wrap(~age_floor) +
+  theme_minimal()
+
+ct_local_prop_histogram_fname = './data/output/census_tract/census_tract_local_proportion_histogram.png'  
+save_plot(hist_plot, ct_local_prop_histogram_fname)
+```
+
+
+# Q1: Cohort Sizes
+```{r}
+ct_counts = read.csv('./data/output/census_tract/census_tract_count.csv',
+                     colClasses=c("geo_name" = "character",
+                                  "geo_title" = "character"))
+ct_counts <- add_age_column(ct_counts)
+
+cohort_counts <- ct_counts %>%
+  group_by(census_year, cohort) %>%
+  summarise(statistic = sum(statistic))
+
+cohort_counts <- add_age_column(cohort_counts)
+
+counts_by_age_plot <- ggplot(cohort_counts, 
+                      aes(x=age_floor, y= statistic, colour=cohort)) + 
+  geom_line() +
+  geom_point() +
+  scale_y_continuous(labels = scales::comma) +
+  scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
+  labs(x= "Age", y= "Count of Cohort", colour="Birth Year Cohort",
+       title="Count of Age Groups by Cohort (Toronto CMA)") +
+  theme_minimal()
+
+counts_by_age_plot
+
+save_plot(counts_by_age_plot, './data/output/count_of_cohort_by_age.png')
+
+counts_by_census_year_plot <- ggplot(cohort_counts, 
+                      aes(x=census_year, y= statistic, colour=cohort)) + 
+  geom_line() +
+  geom_point() +
+  scale_y_continuous(labels = scales::comma) +
+  labs(x= "Census Year", y= "Count of Cohort", colour="Birth Year Cohort") +
+  theme_minimal()
+
+counts_by_census_year_plot
+
+save_plot(counts_by_census_year_plot, './data/output/count_of_cohort_by_census_year.png')
+
+pop_pyramid <- ggplot(cohort_counts, 
+                      aes(x=age_floor, y= statistic, fill=cohort)) + 
+  geom_bar(stat="identity") +
+  facet_wrap(~census_year) +
+  scale_y_continuous(labels = scales::comma) +
+  scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
+  labs(x= "Age", y= "Count of Cohort", fill="Birth Year Cohort", title="Age Composition of Toronto CMA by Census Year and Cohort") +
+  theme_minimal()
+
+pop_pyramid
+
+save_plot(pop_pyramid, './data/output/count_by_age_facet_census_year.png')
+
+pop_pyramid2 <- ggplot(cohort_counts, 
+                      aes(x=age_floor, y= statistic, colour=as.factor(cohort_counts$census_year))) + 
+  # geom_bar(stat="identity") +
+  geom_line() +
+  geom_point() +
+  scale_y_continuous(labels = scales::comma) +
+  scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
+  labs(x= "Age", 
+       y= "Count of Age Group", 
+       colour="Census Year", 
+       title="Age Composition of Toronto CMA by Census Year"
+       ) +
+  theme_minimal()
+
+pop_pyramid2
+
+save_plot(pop_pyramid2, './data/output/age_composition_layered.png')
+```
+
+
+
