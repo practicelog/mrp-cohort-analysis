@@ -119,4 +119,4 @@ def get_all_characteristic_rates_fname():
 
 def get_total_pop_counts_fname(geo):
     return check_and_make_folders_for('./data/output/statistics/' + geo.lower().replace(" ", '_') + '/',  
-                                      geo.lower().replace(" ", '_') + '_total_pop_counts_' + ".csv")
+                                      geo.lower().replace(" ", '_') + '_total_pop_counts' + ".csv")

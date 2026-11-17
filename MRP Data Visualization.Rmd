@@ -111,6 +111,78 @@ map_boundaries <- function(sf, geo_name, geo_col) {
 }
 ```
 
+# Q1a: What are the cohort sizes in the study area, and how have they changed over time?
+```{r}
+ct_counts = read.csv('./data/output/statistics/census_tract/census_tract_count.csv',
+                     colClasses=c("geo_name" = "character",
+                                  "geo_title" = "character"))
+
+ct_counts$statistic <- replace_na(ct_counts$statistic, 0)
+
+cohort_counts <- ct_counts %>%
+  group_by(census_year, cohort) %>%
+  summarise(statistic = sum(statistic))
+
+cohort_counts <- add_age_column(cohort_counts)
+
+# pop_pyramid <- ggplot(cohort_counts, 
+#                       aes(x=age_floor, y= statistic, fill=cohort)) + 
+#   geom_bar(stat="identity") +
+#   facet_wrap(~census_year) +
+#   scale_y_continuous(labels = scales::comma) +
+#   scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
+#   labs(x= "Age", 
+#        y= "Count of Cohort", 
+#        fill="Birth Year", 
+#        # title="Age Composition of Toronto CMA by Census Year and Cohort"
+#        ) +
+#   theme_minimal()
+# 
+# pop_pyramid
+# 
+# save_plot(pop_pyramid, './data/analysis/Q1a_Age_Composition_of_Toronto_CMA_by_Census_Year_and_Cohort.png')
+
+pop_pyramid <- ggplot(cohort_counts, 
+                      aes(x=age_floor, y= statistic, fill=as.factor(cohort_counts$census_year))) + 
+  geom_bar(stat="identity") +
+  facet_wrap(~cohort) +
+  scale_y_continuous(labels = scales::comma) +
+  scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
+  labs(x= "Age", 
+       y= "Count of Cohort", 
+       fill="Census Year", 
+       # title="Age Composition of Toronto CMA by Census Year and Cohort"
+       ) +
+  theme_minimal()
+
+pop_pyramid
+
+save_plot(pop_pyramid, './data/analysis/Q1a_Cohort_Sizes_of_the_Toronto_CMA.png')
+
+pop_pyramid2 <- ggplot(cohort_counts, 
+                      aes(x=age_floor, y= statistic, colour=as.factor(cohort_counts$census_year))) + 
+  # geom_bar(stat="identity") +
+  geom_line() +
+  geom_point() +
+  scale_y_continuous(labels = scales::comma) +
+  scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
+  labs(x= "Age", 
+       y= "Count of Age Group", 
+       colour="Census Year", 
+       # title="Age Composition of Toronto CMA by Census Year"
+       ) +
+  theme_minimal()
+
+pop_pyramid2
+
+save_plot(pop_pyramid2, './data/analysis/Q1a_Age_Composition_of_Toronto_CMA_by_Census_Year.png')
+
+current_counts <- cohort_counts %>% 
+  filter(census_year == 2021) %>%
+  arrange(age_floor)
+write.csv(current_counts, './data/analysis/Q1a_cohort_counts_2021.csv', row.names= FALSE)
+```
+
 # correlation coefficients for ct characteristics
 ```{r}
 years <- c(1986,1991,1996,2001,2006,2011,2016,2021)
@@ -254,77 +326,6 @@ ct_local_prop_histogram_fname = './data/output/census_tract/census_tract_local_p
 save_plot(hist_plot, ct_local_prop_histogram_fname)
 ```
 
-
-# Q1: Cohort Sizes
-```{r}
-ct_counts = read.csv('./data/output/census_tract/census_tract_count.csv',
-                     colClasses=c("geo_name" = "character",
-                                  "geo_title" = "character"))
-ct_counts <- add_age_column(ct_counts)
-
-cohort_counts <- ct_counts %>%
-  group_by(census_year, cohort) %>%
-  summarise(statistic = sum(statistic))
-
-cohort_counts <- add_age_column(cohort_counts)
-
-counts_by_age_plot <- ggplot(cohort_counts, 
-                      aes(x=age_floor, y= statistic, colour=cohort)) + 
-  geom_line() +
-  geom_point() +
-  scale_y_continuous(labels = scales::comma) +
-  scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
-  labs(x= "Age", y= "Count of Cohort", colour="Birth Year Cohort",
-       title="Count of Age Groups by Cohort (Toronto CMA)") +
-  theme_minimal()
-
-counts_by_age_plot
-
-save_plot(counts_by_age_plot, './data/output/count_of_cohort_by_age.png')
-
-counts_by_census_year_plot <- ggplot(cohort_counts, 
-                      aes(x=census_year, y= statistic, colour=cohort)) + 
-  geom_line() +
-  geom_point() +
-  scale_y_continuous(labels = scales::comma) +
-  labs(x= "Census Year", y= "Count of Cohort", colour="Birth Year Cohort") +
-  theme_minimal()
-
-counts_by_census_year_plot
-
-save_plot(counts_by_census_year_plot, './data/output/count_of_cohort_by_census_year.png')
-
-pop_pyramid <- ggplot(cohort_counts, 
-                      aes(x=age_floor, y= statistic, fill=cohort)) + 
-  geom_bar(stat="identity") +
-  facet_wrap(~census_year) +
-  scale_y_continuous(labels = scales::comma) +
-  scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
-  labs(x= "Age", y= "Count of Cohort", fill="Birth Year Cohort", title="Age Composition of Toronto CMA by Census Year and Cohort") +
-  theme_minimal()
-
-pop_pyramid
-
-save_plot(pop_pyramid, './data/output/count_by_age_facet_census_year.png')
-
-pop_pyramid2 <- ggplot(cohort_counts, 
-                      aes(x=age_floor, y= statistic, colour=as.factor(cohort_counts$census_year))) + 
-  # geom_bar(stat="identity") +
-  geom_line() +
-  geom_point() +
-  scale_y_continuous(labels = scales::comma) +
-  scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
-  labs(x= "Age", 
-       y= "Count of Age Group", 
-       colour="Census Year", 
-       title="Age Composition of Toronto CMA by Census Year"
-       ) +
-  theme_minimal()
-
-pop_pyramid2
-
-save_plot(pop_pyramid2, './data/output/age_composition_layered.png')
-```
 
 
 
