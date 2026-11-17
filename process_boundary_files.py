@@ -1,13 +1,13 @@
 import geopandas as gpd
 import pandas as pd
 import matplotlib.pyplot as plt
-import filename_helpers
+import helpers.filenames as filenames
 
 boundary_file_folder = './data/boundaries/'
 
 
 def get_shp(geo):
-    shp_fname = filename_helpers.get_shp_filename(geo)
+    shp_fname = filenames.get_shp_filename(geo)
     print("Reading shapefile for", geo, "from", shp_fname)
     return gpd.read_file(shp_fname)
 
@@ -16,7 +16,7 @@ def create_ct_area_lookup_table():
     lookup_table = gdf[['CTUID', 'LANDAREA']]
     lookup_table = lookup_table.rename({'CTUID' : "ctuid_2021",
                                         'LANDAREA' : 'area_km'}, axis=1)
-    fname = filename_helpers.get_ct_geo_lookup_table_fname('area_km')
+    fname = filenames.get_ct_geo_lookup_table_fname('area_km')
     print("Saving census tract area lookup table to", fname)
     lookup_table.to_csv(fname)
 
@@ -35,7 +35,7 @@ def clip_boundaries_to_toronto_cma():
     # clip geographies to the Toronto CMA and save in dictionary as geo : gdf
     print("Loading all geographies and clipping to Toronto CMA")
     toronto_geos = {}               # create collector for toronto cma clipped boundary files
-    for geo in filename_helpers.geography_fnames:    # iterate through each geography level
+    for geo in filenames.geography_fnames:    # iterate through each geography level
         gdf = get_shp(geo)                                          # read file
         print("Clipping to Toronto CMA")
         toronto_gdf = gdf.clip(toronto_cma)                         # clip to toronto cma boundary
@@ -62,12 +62,12 @@ def clip_boundaries_to_toronto_cma():
                                 edgecolor='black')
             geo_title = geo.upper() + " to Census Tract Reference Map"
             plt.title(geo_title)
-            plt_fname = filename_helpers.get_geo_reference_map_fname(geo)
+            plt_fname = filenames.get_geo_reference_map_fname(geo)
             print("Saving", geo_title, "to", plt_fname)
             plt.savefig(plt_fname)
 
             # save the lookup table
-            lookup_table_fname = filename_helpers.get_ct_geo_lookup_table_fname(geo)
+            lookup_table_fname = filenames.get_ct_geo_lookup_table_fname(geo)
             print("Saving lookup table to", lookup_table_fname)
             lookup_table = intersections[['CTUID', geo_id_col, geo_name_col]]
             lookup_table = lookup_table.rename({geo_id_col : 'geo_name',
