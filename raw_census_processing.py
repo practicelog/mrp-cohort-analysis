@@ -55,4 +55,4 @@ census_ages.columns = census_ages.columns.droplevel()
 census_ages = census_ages.replace({"x" : 0,
                                    'F' : 0}) # replace suppressed data with 0
 
-census_ages.to_csv(filenames.get_age_by_ct_raw_fname(2016))
+census_ages.to_csv(filenames.get_age_by_census_tract_raw_fname(2016))

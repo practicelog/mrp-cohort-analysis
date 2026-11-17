@@ -16,14 +16,14 @@ def get_crosswalk_table(year, cma_code='535'):
     return crosswalk_table
 
 def adjust_census_tract_characteristics_to_2021(year):
-    ct_characteristics_raw = pd.read_csv(filenames.get_ct_characteristics_raw_data_fname(year), 
+    ct_characteristics_raw = pd.read_csv(filenames.get_census_tract_characteristics_raw_data_fname(year), 
                                          dtype={'source_ctuid' : 'str'})
     if(year == 2021):
         ct_characteristics = ct_characteristics_raw.set_index('source_ctuid')
     else:
         crosswalk_table = get_crosswalk_table(year)
         # Read census tract characteristic data
-        ct_characteristics_raw = pd.read_csv(filenames.get_ct_characteristics_raw_data_fname(year), 
+        ct_characteristics_raw = pd.read_csv(filenames.get_census_tract_characteristics_raw_data_fname(year), 
                                                 dtype={'source_ctuid' : 'str'})
         ct_characteristics_merged = pd.merge(left=ct_characteristics_raw,
                                                 right=crosswalk_table,
@@ -53,7 +53,7 @@ def adjust_census_tract_characteristics_to_2021(year):
 
         ct_characteristics = ct_characteristics_adjusted.groupby('target_ctuid').sum()
     ct_characteristics.index.names = ['ctuid_2021']
-    ct_characteristics.to_csv(filenames.get_ct_characteristic_adjusted_counts_fname(year))
+    ct_characteristics.to_csv(filenames.get_census_tract_characteristic_adjusted_counts_fname(year))
 
 
 
@@ -75,7 +75,7 @@ for year in cohorts.get_years_range():
 
 def create_merge_errors_folium_map(pop_merge_errors_collector):
     print("Mapping merge errors")
-    ct_boundaries = gpd.read_file(filenames.get_shp_filename('ct'), dtypes={'CTUID': 'str'})
+    ct_boundaries = gpd.read_file(filenames.get_shp_filename('census_tract'), dtypes={'CTUID': 'str'})
     ct_boundaries = ct_boundaries.rename({'CTUID' : 'target_ctuid'}, axis=1)
     m = folium.Map(location = [43.758258, -79.410041],zoom_start = 8 )
     for year in pop_merge_errors_collector['year'].unique().tolist():
@@ -132,7 +132,7 @@ def adjust_census_tract_populations_to_2021():
     # Step 1: Clean up ctuid naming conventions, rename columns with cohort names
     for year in cohorts.get_years_range():
         print("Cleaning up column names and aggregating gendered counts for census year", str(year))
-        raw_data_fname = filenames.get_age_by_ct_raw_fname(year)
+        raw_data_fname = filenames.get_age_by_census_tract_raw_fname(year)
         print("Reading", raw_data_fname)
         df = pd.read_csv(raw_data_fname, dtype={'ct_name' : 'str', 'ctuid' : 'str', 'cma_number' : 'str'})
             # Raw counts contain neighbouring CMA's where required (1981, 1986). Check merge errors file for missing CTs.
@@ -167,7 +167,7 @@ def adjust_census_tract_populations_to_2021():
 
             cohort_colname = "c_" + age_dict[age_group] + "_in_" + str(year)
             processed_df.rename(columns={og_col : cohort_colname}, inplace=True, errors='ignore')
-        unadjusted_counts_fname = filenames.get_cohort_by_ct_unadjusted_counts_fname(year)
+        unadjusted_counts_fname = filenames.get_cohort_by_census_tract_unadjusted_counts_fname(year)
         print("Saving unadjusted census tract by cohort counts for census year", year, "to", unadjusted_counts_fname)
         processed_df.to_csv(unadjusted_counts_fname)
 
@@ -228,7 +228,7 @@ def adjust_census_tract_populations_to_2021():
             population_adjusted_df = population_adjusted_df.set_index('ctuid_2021')
             population_adjusted_df = population_adjusted_df.drop(['5350000.00'])
         
-        population_output_fname = filenames.get_cohort_by_ct_adjusted_counts_fname(year)
+        population_output_fname = filenames.get_cohort_by_census_tract_adjusted_counts_fname(year)
         print("Saving adjusted census tract population counts by cohort to", population_output_fname)
         population_adjusted_df.to_csv(population_output_fname)
 

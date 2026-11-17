@@ -7,11 +7,11 @@ import helpers.filenames as filenames
 QUANTILE = 4
 
 # Step 1: Read adjusted cohort counts by census tract into a collector table
-def calculate_characteristic_rates(year, geo="ct"):
-    counts = pd.read_csv(filenames.get_ct_characteristic_adjusted_counts_fname(year),
+def calculate_characteristic_rates(year, geo="census_tract"):
+    counts = pd.read_csv(filenames.get_census_tract_characteristic_adjusted_counts_fname(year),
                          dtype={'ctuid_2021' : 'str'})
     # read area for population density
-    census_tract_areas_2021 = pd.read_csv(filenames.get_ct_geo_lookup_table_fname('area_km'),
+    census_tract_areas_2021 = pd.read_csv(filenames.get_census_tract_geo_lookup_table_fname('area_km'),
                                        dtype={'ctuid_2021' : 'str'})
     counts = pd.merge(left=counts,
                       right=census_tract_areas_2021,
@@ -20,8 +20,8 @@ def calculate_characteristic_rates(year, geo="ct"):
     
     counts = counts.set_index('ctuid_2021')
 
-    if not geo == 'ct':
-        geo_lookup_table = pd.read_csv(filenames.get_ct_geo_lookup_table_fname(geo),
+    if not geo == 'census_tract':
+        geo_lookup_table = pd.read_csv(filenames.get_census_tract_geo_lookup_table_fname(geo),
                                        dtype={'ctuid_2021' : 'str'})
         geo_lookup_table.set_index('ctuid_2021')
         counts = pd.merge(left=counts,
@@ -51,14 +51,14 @@ def calculate_characteristic_rates(year, geo="ct"):
     rates['pop_density_per_km'] = counts['pop_total'] / counts['area_km']
     rates['dwell_density_per_km'] = counts['dwell_total'] / counts['area_km']
     
-    rates.to_csv(filenames.get_ct_characteristic_adjusted_rates_fname(year, geo))
+    rates.to_csv(filenames.get_census_tract_characteristic_adjusted_rates_fname(year, geo))
     return rates
 
 def calculate_in_year_quantiles(rates, year):
     in_year_quantiles = rates[[]]
     for col in rates:
         in_year_quantiles[col] = pd.qcut(rates[col], QUANTILE, labels=False, duplicates='drop')
-    in_year_quantiles.to_csv(filenames.get_ct_characteristic_adjusted_in_year_quantiles_fname(year))
+    in_year_quantiles.to_csv(filenames.get_census_tract_characteristic_adjusted_in_year_quantiles_fname(year))
     return in_year_quantiles
 
 def apply_reference_quantiles(rates, year, reference_year=2021):
@@ -72,16 +72,16 @@ def apply_reference_quantiles(rates, year, reference_year=2021):
         reference_bins = np.round(reference_bins,decimals=4)
         np.savetxt(reference_bins_fname, reference_bins, delimiter=",", fmt='%1.4f')
         quantiles[col] = pd.cut(rates[col], reference_bins, labels=quantile_labels)
-    quantiles.to_csv(filenames.get_ct_characteristic_adjusted_relative_quantiles_fname(year))
+    quantiles.to_csv(filenames.get_census_tract_characteristic_adjusted_relative_quantiles_fname(year))
     return quantiles
 
 def create_characteristic_lookup_tables():
-    colnames = ['ctuid_2021', 'census_year'] + list(filenames.characteristic_colnames.keys())
+    colnames = ['ctuid_2021', 'census_year'] + list(filenames.characteristic_titles.keys())
     all_quantiles_collector = pd.DataFrame(columns=colnames)
     all_rates_collector = pd.DataFrame(columns=colnames)
     for year in cohorts.get_years_range():
         rates = calculate_characteristic_rates(year)
-        calculate_characteristic_rates(year, 'cd')
+        calculate_characteristic_rates(year, 'census_division')
         calculate_in_year_quantiles(rates, year)
         quantiles = apply_reference_quantiles(rates, year, reference_year=2021)
         quantiles['ctuid_2021'] = quantiles.index
@@ -96,7 +96,7 @@ def create_characteristic_lookup_tables():
 
     all_quantiles_collector = all_quantiles_collector.set_index(['ctuid_2021', 'census_year'])
     for col in all_quantiles_collector.columns:
-        fname = filenames.get_ct_geo_lookup_table_fname(col)
+        fname = filenames.get_census_tract_geo_lookup_table_fname(col)
         lookup_series = all_quantiles_collector[col]
         lookup_series = lookup_series.rename('geo_name')
         lookup_name = lookup_series.rename('geo_title')
@@ -108,13 +108,12 @@ create_characteristic_lookup_tables()
 # population counts
 def concatenate_all_data():
     all_data = pd.DataFrame(columns=['census_year', 'cohort', 'ctuid_2021', 'statistic'])   # collector table
-
-    for year in cohort.get_years_range():
-        adjusted_ct_data_fname = filenames.get_cohort_by_ct_adjusted_counts_fname(year)
+    for year in cohorts.get_years_range():
+        adjusted_ct_data_fname = filenames.get_cohort_by_census_tract_adjusted_counts_fname(year)
         print("Reading adjusted census tract data from", adjusted_ct_data_fname)
         adjusted_ct_data = pd.read_csv(adjusted_ct_data_fname, dtype={'ctuid_2021' : 'str'})
 
-        ages_cohort_dict, cohort_ages_dict = cohort.get_age_and_cohort_dictionaries(year)
+        ages_cohort_dict, cohort_ages_dict = cohorts.get_age_and_cohort_dictionaries(year)
 
         for cohort in cohort_ages_dict.keys():
             cohort_colname = "c_" + cohort + "_in_" + str(year)
@@ -147,12 +146,12 @@ def calculate_statistics(all_data, geo_name):
         geo_label = filenames.geo_titles[geo_name]
     else:
         geo_label = geo_name
-    if(geo_name == 'ct'):
+    if(geo_name == 'census_tract'):
         all_data = all_data.rename({'ctuid_2021' : 'geo_name'}, axis=1)
         all_data['geo_title'] = all_data['geo_name']
         all_data = all_data.set_index(['census_year', 'cohort', 'geo_name', 'geo_title'])
     else:
-        geo_lookup_table = pd.read_csv(filenames.get_ct_geo_lookup_table_fname(geo_name),
+        geo_lookup_table = pd.read_csv(filenames.get_census_tract_geo_lookup_table_fname(geo_name),
                                        dtype={'ctuid_2021' : 'str'})
         if 'census_year' in geo_lookup_table.columns:
             all_data = pd.merge(left=all_data,
@@ -198,9 +197,9 @@ def calculate_statistics(all_data, geo_name):
 
 all_data = concatenate_all_data()
 for geo_name in filenames.geo_titles:
-    if (geo_name != 'cma'):
+    if geo_name != 'census_metropolitan_area':
         calculate_statistics(all_data, geo_name)
 
-for characteristic in filenames.characteristic_colnames:
+for characteristic in filenames.characteristic_titles:
     calculate_statistics(all_data, characteristic)
 
