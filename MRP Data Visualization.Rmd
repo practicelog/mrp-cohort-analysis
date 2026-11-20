@@ -477,7 +477,57 @@ save_plot(histogram_all_years, histogram_all_years_fname)
 
 # Simpson's RDI vs CT Characteristics
 ```{r}
+# left_join(d1, d2, by = c("x" = "x2", "y" = "y2"))
 
+simpsons_rdi <- read.csv('data/analysis/simpsons_rdi_paired/simpsons_rdi_paired_all_years.csv',
+                       colClasses=c("ctuid_2021" = "character"))
+
+year = 1991
+all_years_characteristics <- data.frame(matrix(nrow = 0, ncol = 12)) 
+names(all_years_characteristics) = c(
+                       "ctuid_2021",
+                       "commute_non_auto",
+                       "commute_walk",
+                       "recent_migrants_outside_canada",
+                       "non_movers",
+                       "single_detached",
+                       "non_family_hhlds",
+                       "rental",
+                       "dwell_bedrooms_0_to_1",
+                       "pop_density_per_km",
+                       "dwell_density_per_km",
+                       "year"
+                       )
+for (year in years) {
+  ct_characteristics <- read.csv(paste('data/output/ct_characteristics/ct_characteristic_rates_census_tract_', year, ".csv", sep=''),
+                         colClasses=c("ctuid_2021" = "character"))
+  ct_characteristics <- ct_characteristics %>% 
+    replace(is.na(.), 0)
+  ct_characteristics$year <- year
+  all_years_characteristics <- bind_rows(all_years_characteristics, ct_characteristics)
+}
+
+simpsons_rdi <- left_join(simpsons_rdi, all_years_characteristics,
+                          by=c("ctuid_2021" = "ctuid_2021",
+                                             "year" = "year"))
+  
+simpsons_rdi <- simpsons_rdi[,!names(simpsons_rdi) %in% c('ctuid_2021',
+                                                          "pop_total",
+                                                          "n_sum",
+                                                          "N_term",
+                                                          "year")]
+
+simpsons_rdi <- simpsons_rdi %>% 
+    replace(is.na(.), 0)
+simpson_cor <- cor(simpsons_rdi, use='pairwise.complete.obs')
+corrplot.mixed(simpson_cor, 
+                 lower='number',
+                 lower.col='black', 
+                 number.cex=0.8,
+                 upper='circle',
+                 order='AOE',
+                 tl.pos='lt',
+                 tl.cex=0.8)
 ```
 
 # correlation coefficients for ct characteristics
