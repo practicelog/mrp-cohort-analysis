@@ -17,6 +17,19 @@ library(tidyverse)
 library(corrplot)
 library(ggrepel)
 library(ggthemes)
+library(viridis)
+library(ggcorrplot)
+library(reshape2)
+years <- c(
+  # 1986,
+           1991,
+           1996,
+           2001,
+           2006,
+           2011,
+           2016,
+           2021)
+
 
 save_plot <- function(p, fname) {
   png(filename=fname, width = 2700, height = 1800, units = "px", res=300)
@@ -39,6 +52,23 @@ add_age_column <- function(data) {
   return(data)
 }
 
+calculate_age_cohort <- function(x) {
+  if (str_equal(x, 'ctuid_2021') || str_equal(x, 'pop_total')) {
+    return(x)
+  } else {
+    # Example: x = 'c_1922_1926_in_2021' -> '95-99 (b. 1922-1926)'
+    current_year <- as.numeric(substr(x, 16, 19))
+    floor_birth_year <- as.numeric(substr(x, 3, 6))
+    cieling_birth_year <- as.numeric(substr(x, 8, 11))
+    floor_age <- current_year - cieling_birth_year
+    cieling_age <- current_year - floor_birth_year
+    
+    label <- paste("Age ", floor_age, '-', cieling_age, ' (b. ', floor_birth_year, "-", cieling_birth_year, ")", sep = "")
+    return(label)
+  }
+}
+```
+```{r}
 graph_stat_by_age_facet_geo <- function(data, title) {
   data <- add_age_column(data)
   plot <- data %>% 
@@ -125,23 +155,6 @@ cohort_counts <- ct_counts %>%
 
 cohort_counts <- add_age_column(cohort_counts)
 
-# pop_pyramid <- ggplot(cohort_counts, 
-#                       aes(x=age_floor, y= statistic, fill=cohort)) + 
-#   geom_bar(stat="identity") +
-#   facet_wrap(~census_year) +
-#   scale_y_continuous(labels = scales::comma) +
-#   scale_x_continuous(breaks=c(0,20,40,60,80,100)) +
-#   labs(x= "Age", 
-#        y= "Count of Cohort", 
-#        fill="Birth Year", 
-#        # title="Age Composition of Toronto CMA by Census Year and Cohort"
-#        ) +
-#   theme_minimal()
-# 
-# pop_pyramid
-# 
-# save_plot(pop_pyramid, './data/analysis/Q1a_Age_Composition_of_Toronto_CMA_by_Census_Year_and_Cohort.png')
-
 pop_pyramid <- ggplot(cohort_counts, 
                       aes(x=age_floor, y= statistic, fill=as.factor(cohort_counts$census_year))) + 
   geom_bar(stat="identity") +
@@ -182,10 +195,293 @@ current_counts <- cohort_counts %>%
   arrange(age_floor)
 write.csv(current_counts, './data/analysis/Q1a_cohort_counts_2021.csv', row.names= FALSE)
 ```
+# Q1b: What factors, like immigration and deaths, affect the cohorts, and how?
+``` {r}
+census_divisions = c('Durham', 'York', 'Toronto', 'Peel', 'Dufferin', 'Halton', 'Simcoe')
+
+components <- read.csv('./data/components-of-demographic-change/1710015301_databaseLoadingData.csv')
+
+components$GEO <- str_replace(components$GEO, ", Ontario", "")
+
+filtered_components <- components %>% 
+  filter(GEO %in% census_divisions) %>%
+  filter(Age.group != "All ages")
+
+filtered_components$year <- as.numeric(substr(filtered_components$REF_DATE, 1, 4))
+filtered_components$age_floor <- as.numeric(substr(filtered_components$Age.group, 1,2))
+filtered_components$birth_year <- filtered_components$year - filtered_components$age_floor
+
+cohort_floor_years = c(5*(382:404) + 2)
+filtered_components$cohort <- cut(filtered_components$birth_year,
+                                  breaks=cohort_floor_years)
+
+demo_change_plot <- ggplot(filtered_components, aes(x=year, y=VALUE, fill=as.factor(cohort))) +
+  geom_area() +
+  facet_grid(Components.of.population.growth ~ GEO, labeller = label_wrap_gen()) +
+  scale_x_continuous(breaks=c(2001, 2011, 2021)) +
+  scale_y_continuous(labels = scales::comma) +
+  labs(x='Year', y='Count', fill='Birth Year') +
+  theme_minimal() +
+  theme(strip.text.y = element_text(size=6),
+        axis.text=element_text(size=6))
+
+save_plot(demo_change_plot, './data/analysis/Q1b_demographic_change.png')
+```
+# Q2a. What stories do different measures of youthification tell of young adults' spatial distribution over time in the Toronto CMA?
+```{r}
+stats = c('count', 'cohort_proportion', 'local_proportion', 'location_quotient')
+ages = c(25, 30)
+age = 25
+for (stat in stats) {
+  data_fname = paste('./data/output/statistics/census_tract/census_tract_', stat, ".csv", sep="")
+  data <- read.csv(data_fname,
+                   colClasses=c("geo_name" = "character",
+                                "geo_title" = "character"))
+  
+}
+
+data <- add_age_column(data)
+data <- data %>% filter(age_floor == age)
+
+census_tracts = read_sf('./data/boundaries/ct.gpkg')
+
+merged <- census_tracts %>%
+  right_join(data,
+             by=c('CTUID' = 'geo_name'))
+
+p <- ggplot(merged) + 
+  geom_sf(aes(fill=statistic),linetype=0) +
+  facet_wrap(~census_year) +
+  theme_minimal() +
+  scale_fill_viridis() +
+  theme(axis.text.x = element_blank()) +
+  labs(fill=stat)
+map_fname = paste('./data/analysis/', 'map_', age, '_', stat, ".png", sep="")
+save_plot(p, map_fname)
+p
+```
+
+# Index of Dissimilarity
+$D(AgeGroup_x, AgeGroup_y) = 0.5 * \sum_{Neighbourhood_i}{\big{|}{\frac{x_i}{X} - \frac{y_i}{Y}}\big{|}} * 100$
+
+```{r}
+for (year in years) {
+  counts_fname = paste('data/output/cohort_by_census_tract_adjusted/', year, '.csv', sep="")
+  counts = read.csv(counts_fname,
+                       colClasses=c("ctuid_2021" = "character"))
+  counts <- counts %>% 
+    replace(is.na(.), 0)
+  names(counts) <- lapply(names(counts), calculate_age_cohort)
+  
+  remove <- c('ctuid_2021', 'pop_total')
+  age_groups <- names(counts)
+  age_groups <- age_groups[! age_groups %in% remove]
+
+  M <- matrix(, 
+              nrow=length(age_groups),
+              ncol=length(age_groups),
+              dimnames=list(age_groups,age_groups)
+  )
+  
+  for (colX in age_groups) {
+    for (colY in age_groups) {
+      X <- counts[colX] / sum(counts[colX])
+      Y <- counts[colY] / sum(counts[colY])
+      
+      index_XY <- 0.5 * sum(abs(X - Y))
+      M[colX, colY] <- index_XY
+    }
+  }
+  dissimilarity_fname <- paste('data/analysis/index_of_dissimilarity/dissimilarity_', year, '.csv', sep="")
+  write.csv(M, file=dissimilarity_fname)
+  
+  M <- round(M, 2)
+  M_df <- melt(M)
+  dissimilarity_plot <- ggplot(M_df, aes(x=Var1, y=Var2, fill=value, label=value)) +
+    geom_raster() +
+    geom_text() +
+    # scale_fill_gradient(low='white', high='black') +
+    labs(x='Age Group (Cohort)',
+         y= 'Age Group (Cohort)',
+         title = paste('Index of Dissimilarity for', year),
+         fill = 'Index'
+         ) +
+    lims(fill=c(0,0.51)) +
+    theme_minimal() + 
+    theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+  dissimilarity_plot_fname <- paste('data/analysis/index_of_dissimilarity/dissimilarity_', year, '.png', sep="")
+  save_plot(dissimilarity_plot, dissimilarity_plot_fname)
+}
+
+```
+
+From the Index of Dissimilarity analysis, we can see that children and middle-aged adults are correlated. This is not meaningful in the next steps of an age segregation analysis, since children generally have to live with their parents. The Index of Dissimilarity, which uses pairwise comparisons and is unaffected by groupings, but the pairings could obscure age segregation in other measurement approaches. As such, I combine the age groups of 35 / 0, 40 / 5, 45 / 10, and 50 / 15. While this is not perfect, it matches the lowest values of the Index of Dissimilarity between children and adults, 
+# Simpson's RDI Paired
+```{r}
+census_tracts = read_sf('./data/boundaries/ct.gpkg')
+
+all_indices <- data.frame(matrix(nrow = 0, ncol = 6)) 
+names(all_indices) = c('ctuid_2021', 'pop_total', 'n_sum', 'N_term', 'index', 'year')
+for (year in years) {
+  counts_fname = paste('data/output/cohort_by_census_tract_adjusted/', year, '.csv', sep="")
+  counts = read.csv(counts_fname,
+                       colClasses=c("ctuid_2021" = "character"))
+  counts <- counts %>% 
+    replace(is.na(.), 0) %>%
+    filter(pop_total >= 5)
+      # Using bin size of 5 to avoid outlier census tracts and artifacts from census tract adjustment
+  names(counts) <- lapply(names(counts), calculate_age_cohort)
+  counts <- counts %>% 
+    mutate(
+        pair_0_35 = select(., (starts_with("Age 0-4") | starts_with("Age 35-39"))) %>% rowSums(),
+        pair_5_40 = select(., (starts_with("Age 5-9") | starts_with("Age 40-44"))) %>% rowSums(),
+        pair_10_45 = select(., (starts_with("Age 10-14") | starts_with("Age 45-49"))) %>% rowSums(),
+        pair_15_50 = select(., (starts_with("Age 15-19") | starts_with("Age 50-55"))) %>% rowSums()
+    )
+
+  counts <- counts %>% select(-contains(c("Age 0-4", 
+                                             "Age 5-9",
+                                             "Age 10-14",
+                                             "Age 15-19",
+                                             "Age 35-39",
+                                             "Age 40-44",
+                                             "Age 45-49",
+                                             "Age 50-55")
+                                          )
+                              )
+  
+  remove <- c('ctuid_2021', 'pop_total')
+  age_groups <- names(counts)
+  age_groups <- age_groups[! age_groups %in% remove]
+  
+  simpsons_rdi <- counts[,names(counts) %in% remove]
+  simpsons_rdi$n_sum <- 0
+  for (cohort in age_groups) {
+    counts[[cohort]] <- round(counts[[cohort]], 0)
+      # The formula breaks for cohort values between 0 and 1
+    cohort_term <- counts[[cohort]] * (counts[[cohort]] - 1)
+    simpsons_rdi$n_sum <- simpsons_rdi$n_sum + cohort_term
+  }
+  simpsons_rdi$N_term <- simpsons_rdi$pop_total * (simpsons_rdi$pop_total - 1)
+  simpsons_rdi$index <- 1 / (1 - (simpsons_rdi$n_sum / simpsons_rdi$N_term))
+  RDI_fname <- paste('data/analysis/simpsons_rdi/simpsons_rdi_paired_', year, '.csv', sep="")
+  write.csv(simpsons_rdi, file=RDI_fname)
+  
+  simpsons_rdi_histogram <- ggplot(simpsons_rdi, aes(x=index)) +
+    geom_histogram(binwidth=0.005) +
+    theme_minimal() +
+    xlim(c(1,1.25))
+  
+  
+  histogram_fname <- paste('./data/analysis/simpsons_rdi_paired/simpsons_rdi_paired_histogram_', year, ".png", sep="")
+  save_plot(simpsons_rdi_histogram, histogram_fname)
+
+  simpsons_rdi$year = year
+  all_indices <- rbind(all_indices, simpsons_rdi)
+
+  merged <- census_tracts %>%
+    right_join(simpsons_rdi,
+               by=c('CTUID' = 'ctuid_2021'))
+  
+  p <- ggplot(merged) + 
+    geom_sf(aes(fill=index),linetype=0) +
+    theme_void() +
+    lims(fill=c(1, 1.25)) +
+    theme(axis.text.x = element_blank(),
+          axis.text.y = element_blank())
+  
+  map_fname = paste('./data/analysis/simpsons_rdi_paired/simpsons_rdi_paired_map_', year, ".png", sep="")
+  save_plot(p, map_fname)
+  p
+}
+
+histogram_all_years <- ggplot(all_indices, aes(index, colour=as.factor(year))) +
+  geom_freqpoly(binwidth=0.01) +
+  theme_minimal()
+
+histogram_all_years_fname <- 'data/analysis/simpsons_rdi_paired/simpsons_rdi_paired_histogram_all_years.png'
+save_plot(histogram_all_years, histogram_all_years_fname)
+
+all_years_rdi_fname <- 'data/analysis/simpsons_rdi_paired/simpsons_rdi_paired_all_years.csv'
+write.csv(all_indices, file=all_years_rdi_fname)
+```
+# Simpson's RDI Not Paired
+```{r}
+census_tracts = read_sf('./data/boundaries/ct.gpkg')
+
+all_indices <- data.frame(matrix(nrow = 0, ncol = 6)) 
+names(all_indices) = c('ctuid_2021', 'pop_total', 'n_sum', 'N_term', 'index', 'year')
+for (year in years) {
+  counts_fname = paste('data/output/cohort_by_census_tract_adjusted/', year, '.csv', sep="")
+  counts = read.csv(counts_fname,
+                       colClasses=c("ctuid_2021" = "character"))
+  counts <- counts %>% 
+    replace(is.na(.), 0) %>%
+    filter(pop_total >= 5)
+      # Using bin size of 5 to avoid outlier census tracts and artifacts from census tract adjustment
+  names(counts) <- lapply(names(counts), calculate_age_cohort)
+  
+  remove <- c('ctuid_2021', 'pop_total')
+  age_groups <- names(counts)
+  age_groups <- age_groups[! age_groups %in% remove]
+  
+  simpsons_rdi <- counts[,names(counts) %in% remove]
+  simpsons_rdi$n_sum <- 0
+  for (cohort in age_groups) {
+    counts[[cohort]] <- round(counts[[cohort]], 0)
+      # The formula breaks for cohort values between 0 and 1
+    cohort_term <- counts[[cohort]] * (counts[[cohort]] - 1)
+    simpsons_rdi$n_sum <- simpsons_rdi$n_sum + cohort_term
+  }
+  simpsons_rdi$N_term <- simpsons_rdi$pop_total * (simpsons_rdi$pop_total - 1)
+  simpsons_rdi$index <- 1 / (1 - (simpsons_rdi$n_sum / simpsons_rdi$N_term))
+  RDI_fname <- paste('data/analysis/simpsons_rdi/simpsons_rdi_', year, '.csv', sep="")
+  write.csv(simpsons_rdi, file=RDI_fname)
+  
+  simpsons_rdi_histogram <- ggplot(simpsons_rdi, aes(x=index)) +
+    geom_histogram(binwidth=0.005) +
+    theme_minimal() +
+    xlim(c(1,1.25))
+  
+  
+  histogram_fname <- paste('./data/analysis/simpsons_rdi/simpsons_rdi_histogram_', year, ".png", sep="")
+  save_plot(simpsons_rdi_histogram, histogram_fname)
+
+  simpsons_rdi$year = year
+  all_indices <- rbind(all_indices, simpsons_rdi)
+
+  merged <- census_tracts %>%
+    right_join(simpsons_rdi,
+               by=c('CTUID' = 'ctuid_2021'))
+  
+  p <- ggplot(merged) + 
+    geom_sf(aes(fill=index),linetype=0) +
+    theme_void() +
+    lims(fill=c(1, 1.25)) +
+    theme(axis.text.x = element_blank(),
+          axis.text.y = element_blank())
+  
+  map_fname = paste('./data/analysis/simpsons_rdi/simpsons_rdi_map_', year, ".png", sep="")
+  save_plot(p, map_fname)
+  p
+}
+
+histogram_all_years <- ggplot(all_indices, aes(index, colour=as.factor(year))) +
+  geom_freqpoly(binwidth=0.01) +
+  theme_minimal()
+
+histogram_all_years_fname <- 'data/analysis/simpsons_rdi/simpsons_rdi_histogram_all_years.png'
+save_plot(histogram_all_years, histogram_all_years_fname)
+```
+
+
+# Simpson's RDI vs CT Characteristics
+```{r}
+
+```
 
 # correlation coefficients for ct characteristics
 ```{r}
-years <- c(1986,1991,1996,2001,2006,2011,2016,2021)
 for(year in years) {
   rates_fname <- paste('./data/output/ct_characteristics/ct_characteristic_rates_ct_', year, '.csv', sep="")
   data <- read.csv(rates_fname)
