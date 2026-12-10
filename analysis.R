@@ -146,37 +146,6 @@ group_into_life_stages <- function(counts, ignore_cols) {
   return(list(counts=grouped_df, age_groups=age_groups))
 }
 
-## Simpson's RDI Function
-
-calculate_simpsons_rdi <- function(counts, age_groups, ignore_cols) {
-  simpsons_rdi <- counts[,names(counts) %in% ignore_cols]
-  simpsons_rdi$n_sum <- 0
-  for (cohort in age_groups) {
-    counts[[cohort]] <- round(counts[[cohort]], 0)
-    # The formula breaks for cohort values between 0 and 1
-    cohort_term <- counts[[cohort]] * counts[[cohort]]
-    simpsons_rdi$n_sum <- simpsons_rdi$n_sum + cohort_term
-  }
-  simpsons_rdi$N_term <- simpsons_rdi$pop_total * simpsons_rdi$pop_total
-  simpsons_rdi$index <- 1 / (simpsons_rdi$n_sum / simpsons_rdi$N_term)
-  
-  simpsons_rdi$year = year
-  simpsons_rdi$rdi_in_year_percentile <- percent_rank(simpsons_rdi$index)
-  
-  # attach that year's census characteristic
-  characteristic_fname = paste("data/output/ct_characteristics/ct_characteristic_rates_census_tract_", year, ".csv", sep="")
-  characteristic_rates_lookup = read.csv(characteristic_fname,
-                                         colClasses=c("ctuid_2021" = "character"))
-  
-  simpsons_rdi <- simpsons_rdi %>%
-    left_join(characteristic_rates_lookup,
-              by=c('ctuid_2021' = 'ctuid_2021'))
-  
-  # RDI_fname <- paste('data/analysis/simpsons_rdi_paired/simpsons_rdi_paired_', year, '.csv', sep="")
-  # write.csv(simpsons_rdi, file=RDI_fname)
-  return(simpsons_rdi)
-}
-
 ## Index of Segregation Function
 
 calculate_index_of_seg <- function(counts, age_groups, ignore_cols, suffix) {
@@ -211,15 +180,6 @@ calculate_highest_lq_age_group <- function(counts, age_groups, ignore_cols, suff
 ## Calculations
 # Stat collectors hold data from all years
 create_stat_collectors <- function() {
-  rdi <- data.frame(matrix(nrow = 0, ncol = 18)) 
-  names(rdi) = c('ctuid_2021', 'pop_total', 'n_sum', 'N_term', 'index', 'rdi_in_year_percentile','year',
-                 "commute_non_auto","commute_walk","recent_migrants_outside_canada","non_movers","single_detached",
-                 "non_family_hhlds","rental","dwell_bedrooms_0_to_1",
-                 "pop_density_per_km","dwell_density_per_km", "highest_lq_age_group")
-  rdi <- rdi %>% 
-    mutate(ctuid_2021 = as.character(ctuid_2021))%>% 
-    mutate(highest_lq_age_group = as.character(highest_lq_age_group))
-  
   seg <- data.frame(matrix(nrow = 0, ncol = 3))
   names(seg) <- c("year","age_group", "index")
   seg <- seg %>% mutate(age_group = as.character(age_group))
@@ -227,7 +187,7 @@ create_stat_collectors <- function() {
   lq <- data.frame(matrix(nrow=0, ncol= 20))
   names(lq) <- c("year", "ctuid_2021", "cohort", "lq")
   
-  return(list(rdi= rdi, seg = seg, lq=lq))
+  return(list(seg = seg, lq=lq))
 }
 # ------------------------------------------------------------------------------
 
@@ -300,65 +260,12 @@ for (year in years) {
 # From the Index of Dissimilarity analysis, we can see that children and middle-aged adults are correlated. This is not meaningful in the next steps of an age segregation analysis, since children generally have to live with their parents. The Index of Dissimilarity, which uses pairwise comparisons and is unaffected by groupings, but the pairings could obscure age segregation in other measurement approaches. As such, I combine the age groups of 35 / 0, 40 / 5, 45 / 10, and 50 / 15. While this is not perfect, it matches the lowest values of the Index of Dissimilarity between children and adults, 
 # Paired Analysis
 # calculates and saves stats for each year
-run_analysis_year <- function(counts, age_groups,rdi, seg, suffix) {
-  simpsons_rdi <- calculate_simpsons_rdi(counts, age_groups, ignore_cols)
-  if (year == 2006) {
-    # Remove census tract 5350612.01 with an RDI of 14.1666666666667 and a population of 51
-    simpsons_rdi <- simpsons_rdi %>%
-      filter(!(ctuid_2021 == "5350612.01"))
-  }
-  
+run_analysis_year <- function(counts, age_groups, seg, suffix) {
   highest_lq_age_group <- calculate_highest_lq_age_group(counts, age_groups, ignore_cols, suffix)
-  
-  simpsons_rdi <- simpsons_rdi %>%
-    left_join(highest_lq_age_group,
-              by=c('ctuid_2021' = 'ctuid_2021'))
-  
-  rdi <- bind_rows(rdi, simpsons_rdi)
-  
+ 
   index_of_seg <- calculate_index_of_seg(counts, age_groups, ignore_cols)
   index_of_seg$year <- year
   seg <- bind_rows(seg, index_of_seg)
-  
-  
-  # HISTOGRAMS
-  simpsons_rdi_histogram <- ggplot(simpsons_rdi, aes(x=index)) +
-    geom_histogram(binwidth=0.1) +
-    theme_minimal() +
-    xlim(c(1,1.25))
-  
-  histogram_fname <- paste('./data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_histogram_', year, ".png", sep="")
-  save_plot(simpsons_rdi_histogram, histogram_fname)
-  
-  
-  merged <- census_tracts %>%
-    right_join(simpsons_rdi,
-               by=c('CTUID' = 'ctuid_2021'))
-  
-  # map of in-year percentile of index
-  p <- ggplot(merged) +
-    geom_sf(aes(fill=rdi_in_year_percentile),linetype=0) +
-    theme_void() +
-    scale_fill_viridis_c() +
-    # lims(fill=c(1, 1.25)) +
-    theme(axis.text.x = element_blank(),
-          axis.text.y = element_blank())
-  
-  map_fname = paste('./data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_percentile_map_', year, ".png", sep="")
-  save_plot(p, map_fname)
-  
-  # map of index
-  p <- ggplot(merged) +
-    geom_sf(aes(fill=index),linetype=0) +
-    theme_void() +
-    scale_fill_viridis_c(option="magma") +
-    # lims(fill=c(1, 1.25)) +
-    theme(axis.text.x = element_blank(),
-          axis.text.y = element_blank())
-  
-  map_fname = paste('./data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_map_', year, ".png", sep="")
-  
-  save_plot(p, map_fname)
   
   highest_lq_age_group <- census_tracts %>%
     right_join(highest_lq_age_group,
@@ -384,7 +291,7 @@ run_analysis_year <- function(counts, age_groups,rdi, seg, suffix) {
           axis.text.y = element_blank())
   map_fname = paste('./data/analysis/location_quotient_', suffix, '/census_tract_highest_lq_age_group_polygons', year, ".png", sep="")
   save_plot(p, map_fname)
-  return(list(rdi = rdi, seg = seg))
+  return(list(seg = seg))
 }
 
 
@@ -396,12 +303,10 @@ census_tracts$Y <- centroids[,2]
 
 # create two sets of stat collectors for cohort analysis and paired analysis
 cohort_collectors <- create_stat_collectors()
-cohort_rdi <- cohort_collectors$rdi
 cohort_seg <- cohort_collectors$seg
 cohort_lq <- cohort_collectors$lq
 
 paired_collectors <- create_stat_collectors()
-paired_rdi <- paired_collectors$rdi
 paired_seg <- paired_collectors$seg
 paired_lq <- paired_collectors$lq
 
@@ -421,8 +326,7 @@ for (year in years) {
   names(cohort_counts) <- lapply(names(cohort_counts), calculate_cohort)
   cohorts <- names(cohort_counts)
   cohorts <- cohorts[! cohorts %in% ignore_cols]
-  cohort_analysis = run_analysis_year(cohort_counts, cohorts, cohort_rdi, cohort_seg, "cohort")
-  cohort_rdi <- cohort_analysis$rdi
+  cohort_analysis = run_analysis_year(cohort_counts, cohorts, cohort_seg, "cohort")
   cohort_seg <- cohort_analysis$seg
   
   # run paired analysis
@@ -430,8 +334,7 @@ for (year in years) {
   grouping <- group_into_life_stages(counts, ignore_cols)
   counts <- grouping$counts
   age_groups <- grouping$age_groups
-  paired_analysis = run_analysis_year(counts, age_groups,paired_rdi, paired_seg, "paired")
-  paired_rdi <- paired_analysis$rdi
+  paired_analysis = run_analysis_year(counts, age_groups, paired_seg, "paired")
   paired_seg <- paired_analysis$seg
 }
 
@@ -445,9 +348,8 @@ rental_lookup = read.csv("./data/output/statistics/rental/census_tract_rental_lo
                          colClasses=c("ctuid_2021" = "character"))
 cohort_seg$age <- as.numeric(cohort_seg$year) - as.numeric(lapply(cohort_seg$age_group, substr, start=9, stop=12))
 paired_seg$age <- as.numeric(as.factor(paired_seg$age_group))
-make_longitudinal_plots <- function(rdi, seg, suffix) {
+make_longitudinal_plots <- function(seg, suffix) {
   write.csv(seg, paste("data/analysis/index_of_seg_", suffix, "/seg.csv", sep=""))
-  write.csv(seg, paste("data/analysis/simpsons_rdi_", suffix, "/rdi.csv", sep=""))
   # Index of Seg Plot
   plot_index_of_seg <- ggplot(seg) +
     geom_line(aes(x=year, y = index, color=age_group)) +
@@ -467,122 +369,7 @@ make_longitudinal_plots <- function(rdi, seg, suffix) {
       theme_minimal()
     save_plot(plot_index_of_seg, paste("data/analysis/index_of_seg_", suffix, "/index_of_seg_by_age.png", sep=""))
   }
-
-  
-  # Simpson's RDI Plots
-  # join rdi to census tracts
-  rdi_sf <- rdi %>%
-    left_join(census_tracts,
-              by=c('ctuid_2021' = 'CTUID'))
-  
-  # Histogram overall
-  histogram_all_years <- ggplot(rdi_sf, aes(index, colour=as.factor(year))) +
-    geom_freqpoly(binwidth=0.1) +
-    labs(x="Simpson's RDI", y="Count of Census Tracts", colour="Census Year") +
-    theme_minimal()
-  histogram_all_years_fname <- paste('data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_histogram_all_years.png', sep="")
-  save_plot(histogram_all_years, histogram_all_years_fname)
-  # 
-  # # Histogram by CD 
-  # histogram_cd <- ggplot(rdi_sf, aes(index, colour=as.factor(year))) +
-  #   geom_freqpoly(binwidth=0.01) +
-  #   facet_wrap(~geo_title) +
-  #   theme_minimal()
-  # histogram_cd_fname <- paste('data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_histogram_all_years_census_division.png', sep="")
-  # save_plot(histogram_cd, histogram_cd_fname)
-  
-  # Boxplot facet year
-  boxplot <- ggplot(rdi_sf, aes(x=as.factor(year), y=index)) +
-    geom_boxplot() +
-    theme_minimal()
-  save_plot(boxplot, paste("data/analysis/simpsons_rdi_", suffix, '/simpsons_rdi_', suffix, '_boxplot_years.png', sep=""))
-  
-  # Boxplot facet max lq
-  boxplot <- ggplot(rdi_sf, aes(x=as.factor(year), y=index)) +
-    geom_boxplot() +
-    facet_wrap(~highest_lq_age_group) +
-    # labs(title="Simpson's RDI of Census Tracts by Highest LQ Age Group") +
-    theme_minimal()
-  save_plot(boxplot, paste("data/analysis/simpsons_rdi_", suffix, '/simpsons_rdi_', suffix, '_boxplot_highest_lq_age_group.png', sep=""))
-  # 
-  # # Characteristics
-  # for (characteristic in characteristics) {
-  #   scatterplot = ggplot(rdi_sf, aes_string(x=characteristic, y="index", colour='geo_title')) +
-  #     geom_point() +
-  #     facet_grid(~year) +
-  #     theme_minimal()
-  #   scatterplot_fname = paste('data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_scatterplot_', characteristic, ".png", sep="")
-  #   save_plot(scatterplot, scatterplot_fname)
-  # }
-  
-  rdi_percentiles <- rdi_sf
-  # 
-  # for (characteristic in characteristics) {
-  #   rdi_percentiles[[characteristic]] <- percent_rank((rdi_percentiles[[characteristic]]))
-  #   scatterplot = ggplot(rdi_percentiles, aes_string(x=characteristic, y="rdi_in_year_percentile", colour='geo_title')) +
-  #     geom_point() +
-  #     facet_grid(~year) +
-  #     theme_minimal()
-  #   scatterplot_fname = paste('data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_percentile_scatterplot_', characteristic, ".png", sep="")
-  #   save_plot(scatterplot, scatterplot_fname)
-  # }
-  
-  # MAP RDI
-  all_years_map <- ggplot(rdi_sf) + 
-    # geom_sf(aes(fill=rdi_in_year_percentile),linetype=0) +
-    geom_point(aes(x=X, y=Y, color=rdi_in_year_percentile),
-               size=0.1) +
-    facet_wrap(~year) +
-    # labs(fill="In-Year Percentile of Simpson's RDI") +
-    labs(colour="In-Year Percentile of Simpson's RDI") +
-    theme_void() +
-    coord_fixed(ratio=1) +
-    scale_color_viridis_c() +
-    theme(axis.text.x = element_blank(),
-          axis.text.y = element_blank())
-  all_years_map_fname <- paste('data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_percentile_map_all_years.png',sep="")
-  save_plot(all_years_map, all_years_map_fname)
-  
-  p <- ggplot(rdi_sf) + 
-    geom_point(aes(x = X,
-                   y = Y,
-                   colour=highest_lq_age_group),
-               size=0.1) +
-    facet_wrap(~year) +
-    theme_void() +
-    coord_fixed(ratio=1) +
-    theme(axis.text.x = element_blank(),
-          axis.text.y = element_blank())
-  
-  map_fname = paste('./data/analysis/location_quotient_', suffix, '/census_tract_highest_lq_age_group_all_years_point.png', sep="")
-  save_plot(p, map_fname)
-  
-  
-  p <- ggplot(rdi_sf) + 
-    geom_sf(aes(fill=highest_lq_age_group)) +
-    facet_wrap(~year) +
-    theme_void() +
-    theme(axis.text.x = element_blank(),
-          axis.text.y = element_blank())
-  
-  map_fname = paste('./data/analysis/location_quotient_', suffix, '/census_tract_highest_lq_age_group_all_years_polygon.png', sep="")
-  save_plot(p, map_fname)
-  
-  all_years_map <- ggplot(rdi_sf) + 
-    # geom_sf(aes(fill=index),linetype=0) +
-    geom_point(aes(x=X, y=Y, color=index),
-               size=0.1) +
-    facet_wrap(~year) +
-    # labs(fill="Simpson's RDI") +
-    labs(colour="Simpson's RDI") +
-    theme_void() +
-    # lims(fill=c(1, 1.25)) +
-    scale_color_viridis_c(option="magma") +
-    theme(axis.text.x = element_blank(),
-          axis.text.y = element_blank())
-  all_years_map_fname <- paste('data/analysis/simpsons_rdi_', suffix, '/simpsons_rdi_', suffix, '_map_all_years.png', sep="")
-  save_plot(all_years_map, all_years_map_fname)
 }
 
-make_longitudinal_plots(paired_rdi, paired_seg, "paired")  
-make_longitudinal_plots(cohort_rdi, cohort_seg, "cohort")  
+make_longitudinal_plots(paired_seg, "paired")  
+make_longitudinal_plots(cohort_seg, "cohort")  
