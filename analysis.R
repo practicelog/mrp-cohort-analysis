@@ -15,9 +15,10 @@ library(reshape2)
 library(gridExtra)
 library(hexbin)
 library(cowplot)
+library(ggforce)
 
 years <- c(
-  # 1986,
+  1986,
   1991,
   1996,
   2001,
@@ -28,8 +29,8 @@ years <- c(
 
 characteristics = c("commute_non_auto","commute_walk","recent_migrants_outside_canada","non_movers","single_detached","non_family_hhlds","rental","dwell_bedrooms_0_to_1","pop_density_per_km","dwell_density_per_km")
 
-save_plot <- function(p, fname) {
-  png(filename=fname, width = 2700, height = 1800, units = "px", res=300)
+save_plot <- function(p, fname, width = 2700, height = 1800) {
+  png(filename=fname, width = width, height = height, units = "px", res=300)
   plot(p)
   dev.off()
 }
@@ -124,9 +125,9 @@ group_into_life_stages <- function(counts, ignore_cols) {
   # grouped_df$group_75_84 = counts$`Age 75-79` + counts$`Age 80-84`
   # grouped_df$group_85_plus = counts$age_85_plus
   
-  grouped_df$a_early_adulthood = counts$`Age 20-24`
-  grouped_df$b_young_adults = counts$`Age 25-29` + counts$`Age 30-34`
-  grouped_df$c_early_middle_age = counts$`Age 0-4`+ 
+  grouped_df$age_20_24 = counts$`Age 20-24`
+  grouped_df$age_25_34 = counts$`Age 25-29` + counts$`Age 30-34`
+  grouped_df$age_35_54_and_0_19 = counts$`Age 0-4`+ 
     counts$`Age 5-9`+ 
     counts$`Age 10-14`+ 
     counts$`Age 15-19`+ 
@@ -134,13 +135,13 @@ group_into_life_stages <- function(counts, ignore_cols) {
     counts$`Age 40-44`+
     counts$`Age 45-49`+ 
     counts$`Age 50-54`
-  grouped_df$d_late_middle_age = counts$`Age 55-59` + 
+  grouped_df$age_55_69 = counts$`Age 55-59` + 
     counts$`Age 60-64` + 
     counts$`Age 65-69`
-  grouped_df$e_early_older_adulthood = counts$`Age 70-74`+
+  grouped_df$age_70_84 = counts$`Age 70-74`+
     counts$`Age 75-79` + 
     counts$`Age 80-84`
-  grouped_df$f_older_adulthood = counts$age_85_plus
+  grouped_df$age_85_plus = counts$age_85_plus
   age_groups <- names(grouped_df)
   age_groups <- age_groups[! age_groups %in% ignore_cols]
   return(list(counts=grouped_df, age_groups=age_groups))
@@ -235,67 +236,69 @@ create_stat_collectors <- function() {
 # $D(AgeGroup_x, AgeGroup_y) = 0.5 * \sum_{Neighbourhood_i}{\big{|}{\frac{x_i}{X} - \frac{y_i}{Y}}\big{|}} * 100$
 # code below is commented out for efficiency
 # ------------------------------------------------------------------------------
-# run_dissimilarity_analysis_year <- function (counts, year, ignore_cols, suffix) {
-#   counts <- counts %>% 
-#     replace(is.na(.), 0)
-#   age_groups <- names(counts)
-#   age_groups <- age_groups[! age_groups %in% ignore_cols]
-#   
-#   M <- matrix(, 
-#               nrow=length(age_groups),
-#               ncol=length(age_groups),
-#               dimnames=list(age_groups,age_groups)
-#   )
-#   
-#   for (colX in age_groups) {
-#     for (colY in age_groups) {
-#       X <- counts[colX] / sum(counts[colX])
-#       Y <- counts[colY] / sum(counts[colY])
-#       index_XY <- 0.5 * sum(abs(X - Y))
-#       M[colX, colY] <- index_XY
-#     }
-#   }
-#   dissimilarity_fname <- paste('data/analysis/index_of_dissimilarity_', suffix, '/dissimilarity_', year, '.csv', sep="")
-#   write.csv(M, file=dissimilarity_fname)
-#   
-#   M <- round(M, 2)
-#   M_df <- melt(M)
-#   dissimilarity_plot <- ggplot(M_df, aes(x=Var1, y=Var2, fill=value, label=value)) +
-#     geom_raster() +
-#     geom_text() +
-#     # scale_fill_gradient(low='white', high='black') +
-#     labs(x='Age Group (Cohort)',
-#          y= 'Age Group (Cohort)',
-#          title = paste('Index of Dissimilarity for', year),
-#          fill = 'Index'
-#     ) +
-#     lims(fill=c(0,0.51)) +
-#     theme_minimal() + 
-#     theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
-#   dissimilarity_plot_fname <- paste('data/analysis/index_of_dissimilarity_', suffix, '/dissimilarity_', year, '.png', sep="")
-#   save_plot(dissimilarity_plot, dissimilarity_plot_fname)
-# }
-# 
-# for (year in years) {
-#   counts_fname = paste('data/output/cohort_by_census_tract_adjusted/', year, '.csv', sep="")
-#   counts = read.csv(counts_fname,
-#                     colClasses=c("ctuid_2021" = "character"))
-#   counts <- counts %>% 
-#     replace(is.na(.), 0)
-#   ignore_cols <- c('ctuid_2021', 'pop_total')
-#   
-#   # cohort ID
-#   cohort_counts = counts
-#   names(cohort_counts) <- lapply(names(cohort_counts), calculate_age_cohort)
-#   run_dissimilarity_analysis_year(cohort_counts, year, ignore_cols, 'cohort')
-#   
-#   # paired ID
-#   paired_counts = counts
-#   names(paired_counts) <- lapply(names(paired_counts), calculate_age)
-#   group_paired_counts <- group_into_life_stages(paired_counts, ignore_cols)
-#   paired_counts <- group_paired_counts$counts
-#   run_dissimilarity_analysis_year(paired_counts, year, ignore_cols, 'paired')
-# }
+run_dissimilarity_analysis_year <- function (counts, year, ignore_cols, suffix) {
+  counts <- counts %>%
+    replace(is.na(.), 0)
+  age_groups <- names(counts)
+  age_groups <- age_groups[! age_groups %in% ignore_cols]
+
+  M <- matrix(,
+              nrow=length(age_groups),
+              ncol=length(age_groups),
+              dimnames=list(age_groups,age_groups)
+  )
+
+  for (colX in age_groups) {
+    for (colY in age_groups) {
+      X <- counts[colX] / sum(counts[colX])
+      Y <- counts[colY] / sum(counts[colY])
+      index_XY <- 0.5 * sum(abs(X - Y))
+      M[colX, colY] <- index_XY
+    }
+  }
+  dissimilarity_fname <- paste('data/analysis/index_of_dissimilarity_', suffix, '/dissimilarity_', year, '.csv', sep="")
+  write.csv(M, file=dissimilarity_fname)
+
+  M <- round(M, 2)
+  M_df <- melt(M)
+  dissimilarity_plot <- ggplot(M_df, aes(x=Var1, y=Var2, fill=value, label=value)) +
+    geom_raster() +
+    geom_text() +
+    # scale_fill_gradient(low='white', high='black') +
+    labs(x='Age Group (Cohort)',
+         y= 'Age Group (Cohort)',
+         title = paste('Index of Dissimilarity for', year),
+         fill = 'Index'
+    ) +
+    lims(fill=c(0,0.51)) +
+    theme_minimal() +
+    theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+  dissimilarity_plot_fname <- paste('data/analysis/index_of_dissimilarity_', suffix, '/dissimilarity_', year, '.png', sep="")
+  save_plot(dissimilarity_plot, dissimilarity_plot_fname)
+}
+
+for (year in years) {
+  counts_fname = paste('data/output/cohort_by_census_tract_adjusted/', year, '.csv', sep="")
+  counts = read.csv(counts_fname,
+                    colClasses=c("ctuid_2021" = "character"))
+  counts <- counts %>%
+    replace(is.na(.), 0)
+  ignore_cols <- c('ctuid_2021', 'pop_total')
+
+  # cohort ID
+  cohort_counts = counts
+  names(cohort_counts) <- lapply(names(cohort_counts), calculate_age_cohort)
+  run_dissimilarity_analysis_year(cohort_counts, year, ignore_cols, 'cohort')
+
+  # paired ID
+  if(!((year == 1991) | (year == 1986))) {
+    paired_counts = counts
+    names(paired_counts) <- lapply(names(paired_counts), calculate_age)
+    group_paired_counts <- group_into_life_stages(paired_counts, ignore_cols)
+    paired_counts <- group_paired_counts$counts
+    run_dissimilarity_analysis_year(paired_counts, year, ignore_cols, 'paired')
+  }
+}
 
 #-------------------------------------------------------------------------------
 # From the Index of Dissimilarity analysis, we can see that children and middle-aged adults are correlated. This is not meaningful in the next steps of an age segregation analysis, since children generally have to live with their parents. The Index of Dissimilarity, which uses pairwise comparisons and is unaffected by groupings, but the pairings could obscure age segregation in other measurement approaches. As such, I combine the age groups of 35 / 0, 40 / 5, 45 / 10, and 50 / 15. While this is not perfect, it matches the lowest values of the Index of Dissimilarity between children and adults, 
@@ -374,13 +377,15 @@ for (year in years) {
   cohort_lq <- cohort_analysis$lq
   
   # run paired analysis
-  names(counts) <- lapply(names(counts), calculate_age)
-  grouping <- group_into_life_stages(counts, ignore_cols)
-  counts <- grouping$counts
-  age_groups <- grouping$age_groups
-  paired_analysis = run_analysis_year(counts, age_groups, paired_seg, paired_lq, "paired")
-  paired_seg <- paired_analysis$seg
-  paired_lq <- paired_analysis$lq
+  if((!((year == 1991) | (year == 1986)))){
+    names(counts) <- lapply(names(counts), calculate_age)
+    grouping <- group_into_life_stages(counts, ignore_cols)
+    counts <- grouping$counts
+    age_groups <- grouping$age_groups
+    paired_analysis = run_analysis_year(counts, age_groups, paired_seg, paired_lq, "paired")
+    paired_seg <- paired_analysis$seg
+    paired_lq <- paired_analysis$lq
+  }
 }
 
 
@@ -455,11 +460,11 @@ LQ_BREAKS <- list(low= 0.9, high=1.2)
 classify_lq <- function(x) {
   class = ""
   if(x < LQ_BREAKS$low) {
-    class = 1
+    class = "0 < LQ < 0.8"
   } else if (x > LQ_BREAKS$high) {
-    class = 2
+    class = "1.2 < LQ"
   } else {
-    class = 3
+    class = "0.8 < LQ < 1.2"
   }
   return(class)
 }
@@ -483,86 +488,192 @@ lq_merged <- left_join(lq_this, lq_next,
                        suffix=c('.this', '.next')
                    )
 
-bivariate_color_scale <- tibble(
-  "3 - 3" = "#3F2949", # high first lq, high second lq
-  "2 - 3" = "#435786",
-  "1 - 3" = "#4885C1", # low first lq, high second lq
-  "3 - 2" = "#77324C",
-  "2 - 2" = "#806A8A", # medium first lq, medium second lq
-  "1 - 2" = "#89A1C8",
-  "3 - 1" = "#AE3A4E", # high first lq, low second lq
-  "2 - 1" = "#BC7C8F",
-  "1 - 1" = "#CABED0" # low first lq, low second lq
+bivariate_color_scale_lookup <- tibble(
+  "1.2 < LQ - 1.2 < LQ" = "#3F2949", # high first lq, high second lq
+  "0.8 < LQ < 1.2 - 1.2 < LQ" = "#435786",
+  "0 < LQ < 0.8 - 1.2 < LQ" = "#4885C1", # low first lq, high second lq
+  "1.2 < LQ - 0.8 < LQ < 1.2" = "#77324C",
+  "0.8 < LQ < 1.2 - 0.8 < LQ < 1.2" = "#806A8A", # medium first lq, medium second lq
+  "0 < LQ < 0.8 - 0.8 < LQ < 1.2" = "#89A1C8",
+  "1.2 < LQ - 0 < LQ < 0.8" = "#AE3A4E", # high first lq, low second lq
+  "0.8 < LQ < 1.2 - 0 < LQ < 0.8" = "#BC7C8F",
+  "0 < LQ < 0.8 - 0 < LQ < 0.8" = "#CABED0" # low first lq, low second lq
 ) %>%
   gather("lq_class", "lq_class_fill")
 
 lq_merged$lq_class <- paste(lq_merged$lq_class.this, "-", lq_merged$lq_class.next)
-lq_merged <- left_join(lq_merged, bivariate_color_scale,
+lq_merged <- left_join(lq_merged, bivariate_color_scale_lookup,
                        by="lq_class")
 
 write.csv(lq_merged, "data/analysis/svm/year_to_year_classification.csv")
-
+# 
 # merge with spatial data
 lq_merged <- census_tracts %>%
   right_join(lq_merged,
              by=c('CTUID' = 'ctuid_2021'))
 
-bivariate_color_scale <- bivariate_color_scale %>%
-  separate(lq_class, into=c('BaseYear', "NextYear"), sep=" - ") %>%
-  mutate(BaseYear = as.integer(BaseYear),
-         NextYear = as.integer(NextYear))
+# bivariate_color_scale <- bivariate_color_scale_lookup %>%
+#   separate(lq_class, into=c('BaseYear', "NextYear"), sep=" - ") %>%
+#   mutate(BaseYear = as.integer(BaseYear),
+#          NextYear = as.integer(NextYear))
 
+bivariate_color_scale <- bivariate_color_scale_lookup %>%
+  separate(lq_class, into=c('BaseYear', "NextYear"), sep=" - ")
+# 
+# # COHORT ANALYSIS IN YEAR
+# ------------------------------------------------------------------------------
+# base_year = 2016
+# cohort = "b. 1992_1996"
+# 
+# cohorts = unique(lq_merged$variable)
+#   
+# for (base_year in years) {
+#   for (cohort in cohorts) {
+#     next_year = base_year + 5
+#     base_age = base_year - as.numeric(substr(cohort, 9, 12))
+#     next_age = base_age + 5
+#     
+#     lq <- lq_merged %>%
+#       filter(this_year == base_year & variable == cohort)
+#     
+#     map_title = paste(
+#       "Location Quotient Change for Cohort ", cohort,
+#       " from ", base_year, "-", next_year, 
+#       sep=""
+#     )
+#     map_subtitle = paste("From age ", base_age, "-", base_age + 4,
+#                          " to ", next_age, "-", next_age + 4, sep="")
+#     
+#     lq_bivariate <- ggplot(lq) +
+#       geom_sf(aes(fill=lq_class_fill)) +
+#       scale_fill_identity() +
+#       labs(title=map_title,
+#            subtitle= map_subtitle) +
+#       theme_void()
+#     
+#     legend <- ggplot() +
+#       geom_tile(data=bivariate_color_scale,
+#                 mapping= aes(
+#                   x=BaseYear,
+#                   y=NextYear,
+#                   fill=lq_class_fill)
+#       ) +
+#       # labs(x=c("Low", "Even", "High"),
+#       #      y=c("Low", "Even", "High")) +
+#       theme(axis.title = element_text(size = 6),
+#             axis.text.x = element_text(angle=90))+
+#       scale_fill_identity() +
+#       coord_fixed()
+#     
+#     plot <- ggdraw() +
+#       draw_plot(lq_bivariate, 0,0,1,1) +
+#       draw_plot(legend, 0.05, 0.05, 0.25, 0.25)
+#     
+#     fname <- paste("data/analysis/svm/classification_bivariate_maps/lq_change_", 
+#                    substr(cohort, 4, 12), "_from_", base_year, "_to_", next_year, ".png", sep="")
+#     
+#     save_plot(plot, fname)
+#   }
+# }
+# ------------------------------------------------------------------------------
+# Illustrative Example
+example_lq <- lq_merged %>%
+  filter((variable == 'b. 1967_1971') & (this_year == 1991))
 
-# COHORT ANALYSIS IN YEAR
-base_year = 2016
-cohort = "b. 1992_1996"
+## LQ plots
+example_lq_plot <- ggplot(example_lq) +
+  geom_sf(aes(fill = value.this)) +
+  scale_fill_viridis_c(limits = c(0, 2),) +
+  labs(fill="Location Quotient (up to 2)",
+       title="1991, age 20-24") +
+  theme_void()
 
-cohorts = unique(lq_merged$variable)
+save_plot(example_lq_plot, "data/analysis/svm/lq_example/lq_1967_in_1991.png")
+
+example_lq_plot <- ggplot(example_lq) +
+  geom_sf(aes(fill = value.next)) +
+  scale_fill_viridis_c(limits = c(0, 2),) +
+  labs(fill="Location Quotient (up to 2)",
+       title="1996, age 25-29") +
+  theme_void()
+save_plot(example_lq_plot, "data/analysis/svm/lq_example/lq_1967_in_1996.png")
+
+## LQ Classification Plots
+example_lq_plot <- ggplot(example_lq) +
+  geom_sf(aes(fill = as.factor(lq_class.this))) +
+  # scale_fill_viridis_b(option="magma") +
+  labs(fill="Location Quotient Class",
+       title="1991, age 20-24") +
+  theme_void()
+
+save_plot(example_lq_plot, "data/analysis/svm/lq_example/lq_class_1967_in_1991.png")
+
+example_lq_plot <- ggplot(example_lq) +
+  geom_sf(aes(fill = as.factor(lq_class.next))) +
+  # scale_fill_viridis_b(option="magma") +
+  labs(fill="Location Quotient Class",
+       title="1996, age 25-29") +
+  theme_void()
+save_plot(example_lq_plot, "data/analysis/svm/lq_example/lq_class_1967_in_1996.png")
+
+# values=rescale(c(0,1,2), to=c(0,1))
+
+# LQ Cohort Interpretation
+
+make_focused_lq_maps <- function(focused_cohorts, group_name) {
+  focused_lq <- lq_merged %>%
+    filter((variable %in% focused_cohorts))
   
-for (base_year in years) {
-  for (cohort in cohorts) {
-    next_year = base_year + 5
-    base_age = base_year - as.numeric(substr(cohort, 9, 12))
-    next_age = base_age + 5
-    
-    lq <- lq_merged %>%
-      filter(this_year == base_year & variable == cohort)
-    
-    map_title = paste(
-      "Location Quotient Change for Cohort ", cohort,
-      " from ", base_year, "-", next_year, 
-      sep=""
-    )
-    map_subtitle = paste("From age ", base_age, "-", base_age + 4,
-                         " to ", next_age, "-", next_age + 4, sep="")
-    
-    lq_bivariate <- ggplot(lq) +
-      geom_sf(aes(fill=lq_class_fill)) +
-      scale_fill_identity() +
-      labs(title=map_title,
-           subtitle= map_subtitle)
-      theme_void()
-    
-    legend <- ggplot() +
-      geom_tile(data=bivariate_color_scale,
-                mapping= aes(
-                  x=BaseYear,
-                  y=NextYear,
-                  fill=lq_class_fill)
-      ) +
-      labs(x=c("Low", "Even", "High"),
-           y=c("Low", "Even", "High")) +
-      theme(axis.title = element_text(size = 6)) +
-      scale_fill_identity() +
-      coord_fixed()
-    
-    plot <- ggdraw() +
-      draw_plot(lq_bivariate, 0,0,1,1) +
-      draw_plot(legend, 0.05, 0.05, 0.25, 0.25)
-    
-    fname <- paste("data/analysis/svm/classification_bivariate_maps/lq_change_", 
-                   substr(cohort, 4, 12), "_from_", base_year, "_to_", next_year, ".png", sep="")
-    
-    save_plot(plot, fname)
+  focused_lq$age.cieling = sprintf("%02d", (focused_lq$age.this + 4))
+  focused_lq$age.floor = sprintf("%02d", focused_lq$age.this)
+  focused_lq$age.cieling.next = sprintf("%02d", (focused_lq$age.this + 9))
+  focused_lq$age.floor.next = sprintf("%02d", (focused_lq$age.this + 5))
+  
+  focused_lq$age_label = paste("Age ", focused_lq$age.floor, "-", focused_lq$age.cieling, 
+                               " to ", focused_lq$age.floor.next, "-", focused_lq$age.cieling.next, sep="")
+  
+  focused_map <- ggplot(focused_lq) +
+    geom_sf(aes(fill=lq_class_fill)) +
+    facet_grid(age_label~variable) +
+    scale_fill_identity() +
+    theme_void()
+  
+  # https://abraver.github.io/usefulRstuff/posts/paginate_faceted_graphs/
+  
+  paged_focused_map <- focused_map +
+    facet_grid_paginate(age_label~variable,
+                        nrow=2, ncol=3, page=1)
+  
+  plot_pages = n_pages(paged_focused_map)
+  
+  for(i in 1:plot_pages) {
+    one_page <- focused_map +
+      facet_grid_paginate(age_label~variable,
+                          nrow=2, ncol=3, page=i)
+    save_plot(one_page, paste("data/analysis/svm/cohorts_study/", group_name, "_", i, ".png", sep=""))
   }
 }
+
+early_adulthood_cohorts = c('b. 1962_1966', 'b. 1972_1976', 'b. 1982_1986')
+late_adulthood_cohorts = c('b. 1927_1931', 'b. 1937_1941', 'b. 1947_1951')
+recent_childhood_cohorts = c('b. 1992_1996', 'b. 1997_2001', 'b. 2002_2006')
+
+make_focused_lq_maps(early_adulthood_cohorts, 'early_adulthood')
+make_focused_lq_maps(late_adulthood_cohorts, 'late_adulthood')
+make_focused_lq_maps(recent_childhood_cohorts, 'recent_childhood')
+# CHARACTERISTICS ANALYSIS
+# lq_merged[,characteristics] <- NA
+# # merge with "next year's" census tract characteristics
+# for (year in years) {
+#   
+#   year = 2016
+#   characteristic_df <- read.csv(paste('data/output/ct_characteristics/ct_characteristic_rates_census_tract_', year, ".csv", sep=""),
+#                               colClasses=c("ctuid_2021" = "character"))
+#   characteristic_df$CTUID = characteristic_df$ctuid_2021
+#   characteristic_df <- characteristic_df[,!names(characteristic_df) %in% c('ctuid_2021')]
+#   characteristic_df$next_year = year
+#   lq_merged <- rows_upsert(lq_merged, characteristic_df, by=c("CTUID", "next_year"))
+# }
+# # df3 <- anti_join(df1, df2, by = "y") %>% bind_rows(df2)
+# # fascinating https://stackoverflow.com/questions/35637135/left-join-two-data-frames-and-overwrite
+
