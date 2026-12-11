@@ -173,8 +173,44 @@ calculate_highest_lq_age_group <- function(counts, age_groups, ignore_cols, suff
     lq_age_groups[[cohort]] = ((counts[[cohort]] / counts[['pop_total']]) / (sum(counts[[cohort]]) / sum(counts[['pop_total']])))
   }
   write.csv(lq_age_groups, paste("./data/analysis/location_quotient_", suffix, "/location_quotients_", year, ".csv", sep=""))
+  
   counts$highest_lq_age_group <- colnames(lq_age_groups)[max.col(lq_age_groups,ties.method="first")]
   return(counts[,names(counts) %in% c('ctuid_2021', 'highest_lq_age_group')])
+}
+
+calculate_lqs <- function(counts, ignore_cols, suffix) {
+  lq <- counts
+  age_groups <- names(counts)[!names(counts) %in% ignore_cols]
+  # Location quotient = (group in ct / ct) / (group in cma / cma)
+  for (cohort in age_groups) {
+    lq[[cohort]] = ((counts[[cohort]] / counts[['pop_total']]) / (sum(counts[[cohort]]) / sum(counts[['pop_total']])))
+  }
+  # lq_long <- stack(lq, select = age_groups)
+  # lq_long <-reshape(lq,
+  #                   direction="wide",
+  #                   varying=age_groups)
+  
+  lq_long <- melt(lq, id.vars=ignore_cols, measure.vars = age_groups)
+  lq_long <- lq_long %>% mutate(variable = as.character(variable))
+  write.csv(lq_long, paste("./data/analysis/location_quotient_", suffix, "/location_quotients_", year, ".csv", sep=""))
+  
+  lq_hist <- ggplot(lq_long) +
+    geom_histogram(aes(x=value)) + 
+    xlim(c(0,4)) +
+    facet_wrap(~variable) +
+    theme_minimal()
+  
+  fname <- paste("./data/analysis/location_quotient_", suffix, "/location_quotients_histogram", year, ".png", sep="")
+  save_plot(lq_hist, fname)
+
+  lq_boxplot <- ggplot(lq_long) +
+    geom_boxplot(aes(x=variable, y=value)) + 
+    theme_minimal()
+  
+  fname <- paste("./data/analysis/location_quotient_", suffix, "/location_quotients_boxplot", year, ".png", sep="")
+  save_plot(lq_boxplot, fname)
+  
+  return(lq_long)
 }
 
 ## Calculations
@@ -184,11 +220,14 @@ create_stat_collectors <- function() {
   names(seg) <- c("year","age_group", "index")
   seg <- seg %>% mutate(age_group = as.character(age_group))
   
-  lq <- data.frame(matrix(nrow=0, ncol= 20))
-  names(lq) <- c("year", "ctuid_2021", "cohort", "lq")
+  lq <- data.frame(matrix(nrow=0, ncol= 5))
+  names(lq) <- c("ctuid_2021", "pop_total", "variable", "value", "year")
+  lq <- lq %>% mutate(ctuid_2021 = as.character(ctuid_2021),
+                      variable = as.character(variable))
   
   return(list(seg = seg, lq=lq))
 }
+
 # ------------------------------------------------------------------------------
 
 # Index of Dissimilarity
@@ -255,14 +294,15 @@ for (year in years) {
   paired_counts <- group_paired_counts$counts
   run_dissimilarity_analysis_year(paired_counts, year, ignore_cols, 'paired')
 }
-
-
 # From the Index of Dissimilarity analysis, we can see that children and middle-aged adults are correlated. This is not meaningful in the next steps of an age segregation analysis, since children generally have to live with their parents. The Index of Dissimilarity, which uses pairwise comparisons and is unaffected by groupings, but the pairings could obscure age segregation in other measurement approaches. As such, I combine the age groups of 35 / 0, 40 / 5, 45 / 10, and 50 / 15. While this is not perfect, it matches the lowest values of the Index of Dissimilarity between children and adults, 
-# Paired Analysis
 # calculates and saves stats for each year
-run_analysis_year <- function(counts, age_groups, seg, suffix) {
+run_analysis_year <- function(counts, age_groups, seg, lq, suffix) {
   highest_lq_age_group <- calculate_highest_lq_age_group(counts, age_groups, ignore_cols, suffix)
- 
+  in_year_lq <- calculate_lqs(counts, ignore_cols, suffix)
+  in_year_lq$year <- year
+  
+  lq <- bind_rows (lq, in_year_lq)
+  
   index_of_seg <- calculate_index_of_seg(counts, age_groups, ignore_cols)
   index_of_seg$year <- year
   seg <- bind_rows(seg, index_of_seg)
@@ -291,9 +331,8 @@ run_analysis_year <- function(counts, age_groups, seg, suffix) {
           axis.text.y = element_blank())
   map_fname = paste('./data/analysis/location_quotient_', suffix, '/census_tract_highest_lq_age_group_polygons', year, ".png", sep="")
   save_plot(p, map_fname)
-  return(list(seg = seg))
+  return(list(seg = seg, lq = lq))
 }
-
 
 # RUN IT
 census_tracts = read_sf('./data/boundaries/ct.gpkg')
@@ -326,16 +365,18 @@ for (year in years) {
   names(cohort_counts) <- lapply(names(cohort_counts), calculate_cohort)
   cohorts <- names(cohort_counts)
   cohorts <- cohorts[! cohorts %in% ignore_cols]
-  cohort_analysis = run_analysis_year(cohort_counts, cohorts, cohort_seg, "cohort")
+  cohort_analysis = run_analysis_year(cohort_counts, cohorts, cohort_seg, cohort_lq, "cohort")
   cohort_seg <- cohort_analysis$seg
+  cohort_lq <- cohort_analysis$lq
   
   # run paired analysis
   names(counts) <- lapply(names(counts), calculate_age)
   grouping <- group_into_life_stages(counts, ignore_cols)
   counts <- grouping$counts
   age_groups <- grouping$age_groups
-  paired_analysis = run_analysis_year(counts, age_groups, paired_seg, "paired")
+  paired_analysis = run_analysis_year(counts, age_groups, paired_seg, paired_lq, "paired")
   paired_seg <- paired_analysis$seg
+  paired_lq <- paired_analysis$lq
 }
 
 
@@ -347,9 +388,18 @@ census_division_lookup = read.csv("./data/output/statistics/census_division/cens
 rental_lookup = read.csv("./data/output/statistics/rental/census_tract_rental_lookup_table.csv",
                          colClasses=c("ctuid_2021" = "character"))
 cohort_seg$age <- as.numeric(cohort_seg$year) - as.numeric(lapply(cohort_seg$age_group, substr, start=9, stop=12))
+cohort_lq$age <- as.numeric(cohort_lq$year) - as.numeric(lapply(cohort_lq$variable, substr, start=9, stop=12))
+
 paired_seg$age <- as.numeric(as.factor(paired_seg$age_group))
-make_longitudinal_plots <- function(seg, suffix) {
-  write.csv(seg, paste("data/analysis/index_of_seg_", suffix, "/seg.csv", sep=""))
+paired_lq$age <- as.numeric(as.factor(paired_lq$variable))
+
+write.csv(cohort_seg, paste("data/analysis/index_of_seg_cohort/seg.csv", sep=""))
+write.csv(cohort_lq, paste("data/analysis/location_quotient_cohort/lq.csv", sep=""))
+
+write.csv(paired_seg, paste("data/analysis/index_of_seg_paired/seg.csv", sep=""))
+write.csv(paired_lq, paste("data/analysis/location_quotient_paired/lq.csv", sep=""))
+
+make_longitudinal_plots <- function(seg, lq, suffix) {
   # Index of Seg Plot
   plot_index_of_seg <- ggplot(seg) +
     geom_line(aes(x=year, y = index, color=age_group)) +
@@ -369,7 +419,39 @@ make_longitudinal_plots <- function(seg, suffix) {
       theme_minimal()
     save_plot(plot_index_of_seg, paste("data/analysis/index_of_seg_", suffix, "/index_of_seg_by_age.png", sep=""))
   }
+  
+  lq_group_hist <- ggplot(lq) +
+    geom_histogram(aes(x=value)) +
+    facet_grid(variable ~ year) +
+    xlim(c(0,4)) +
+    theme_minimal()
+  
+  save_plot(lq_group_hist, paste("data/analysis/location_quotient_", suffix, "/lq_group_histogram.png", sep=""))
+  
+  lq_all_hist <- ggplot(lq) +
+    geom_histogram(aes(x=value)) +
+    facet_wrap(~year) +
+    xlim(c(0,4)) +
+    theme_minimal()
+  
+  save_plot(lq_all_hist, paste("data/analysis/location_quotient_", suffix, "/lq_all_histogram.png", sep=""))
 }
 
-make_longitudinal_plots(paired_seg, "paired")  
-make_longitudinal_plots(cohort_seg, "cohort")  
+make_longitudinal_plots(paired_seg, paired_lq, "paired")  
+make_longitudinal_plots(cohort_seg, cohort_lq, "cohort")
+
+
+# Classification
+LQ_BREAKS <- list(low= 0.9, high=1.2)
+
+classify_lq <- function(x) {
+  if(x < LQ_BREAKS$low) {
+    return('low')
+  } else if (x > LQ_BREAKS$high) {
+    return('high')
+  } else {
+    return('even')
+  }
+}
+
+cohort_lq$lq_class <- lapply(cohort_lq$value, classify_lq)
