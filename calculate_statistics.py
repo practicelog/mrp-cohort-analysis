@@ -41,7 +41,7 @@ def calculate_characteristic_rates(year, geo="census_tract"):
     rates['recent_migrants_outside_canada'] = counts['mobility_status_outside_canada'] / counts['pop_total']
     rates['non_movers'] = counts['mobility_status_non_movers'] / counts['pop_total']
     rates['single_detached'] = counts['dwell_structure_single_detached'] / counts['dwell_total']
-    rates['non_family_hhlds'] = counts['hhld_families_non_family']
+    rates['non_family_hhlds'] = counts['hhld_families_non_family'] / counts['hhld_total']
     rates['rental'] = counts['dwell_tenure_tenant'] / counts['dwell_total']
     if 'dwell_bedrooms_0_to_1' in counts.columns:
         rates['dwell_bedrooms_0_to_1'] = counts['dwell_bedrooms_0_to_1'] / counts['dwell_total']
