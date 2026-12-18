@@ -18,38 +18,37 @@ library(cowplot)
 library(ggforce)
 library(comprehenr)
 library(GGally)
+library(forcats)
 # fix: replace counts with "data/output/all_adjusted_cohort_counts_ct.csv"
 # ------------------------------------------------------------------------------
 #                                   RUN OPTIONS
 # ------------------------------------------------------------------------------
+TURN_OFF_PLOTS = FALSE
+
 RUN_INDEX_OF_DISSIMILARITY = FALSE
-RUN_INDEX_OF_SEGREGATION = TRUE
+RUN_INDEX_OF_SEGREGATION = FALSE
 RUN_LQ = TRUE
 RUN_LQ_CHANGE = TRUE 
 
-PLOT_LQ_CHANGE_ALL_YEARS = TRUE
-RUN_LQ_CHANGE_CASE_STUDIES = TRUE
+PLOT_LQ_CHANGE_ALL_YEARS = FALSE
+RUN_LQ_CHANGE_CASE_STUDIES = FALSE
 RUN_COHORT_STUDY = FALSE
-RUN_CHARACTERISTIC_CORRELATIONS = FALSE
+RUN_CHARACTERISTIC_CORRELATIONS = TRUE
+RUN_LQ_FREQ_PLOTS = FALSE
+
+# all of these require RUN_LQ_CHANGE
+if(PLOT_LQ_CHANGE_ALL_YEARS | RUN_LQ_CHANGE_CASE_STUDIES | RUN_COHORT_STUDY | RUN_CHARACTERISTIC_CORRELATIONS | RUN_LQ_FREQ_PLOTS) {
+  RUN_LQ_CHANGE = TRUE
+}
+
 
 # RUN_LQ_CHANGE requires RUN_LQ = TRUE
 if(RUN_LQ_CHANGE) {
   RUN_LQ = TRUE
 }
 
-# all of these require RUN_LQ_CHANGE
-if(!RUN_LQ_CHANGE) {
-  PLOT_LQ_CHANGE_ALL_YEARS = FALSE
-  RUN_LQ_CHANGE_CASE_STUDIES = FALSE
-  RUN_COHORT_STUDY = FALSE
-  RUN_CHARACTERISTIC_CORRELATIONS = FALSE
-}
-
-
-
 RUN_HIGHEST_LQ = FALSE # deprecated
 
-TURN_OFF_PLOTS = FALSE
 # ------------------------------------------------------------------------------
 #                                     PARAMETERS
 # ------------------------------------------------------------------------------
@@ -63,6 +62,11 @@ YEARS <- c(
   2016,
   2021)
 
+group1 = c('b. 1987_1991' , 'b. 1992_1996' , 'b. 1997_2001')
+group2 = c('b. 1967_1971' , 'b. 1972_1976' , 'b. 1977_1981')
+group3 = c('b. 1947_1951' , 'b. 1952_1956' , 'b. 1957_1961')
+group4 = c('b. 1927_1931' , 'b. 1932_1936' , 'b. 1937_1941')
+
 USE_CHARACTERISTICS = c(
   "commute_non_auto",
   # "commute_walk",
@@ -70,10 +74,10 @@ USE_CHARACTERISTICS = c(
   # "non_movers",
   "single_detached",
   # "non_family_hhlds",
-  "rental",
+  "rental"
   # "dwell_bedrooms_0_to_1",
   # "pop_density_per_km",
-  "ln_pop_density_per_km"
+  # "pop_density_per_km_0_1"
   # "dwell_density_per_km"
   )
 
@@ -108,7 +112,7 @@ read_characteristics <- function() {
                              colClasses=c("ctuid_2021" = "character"))
   characteristics <- characteristics %>% 
     replace(is.na(.), 0)
-  characteristics$ln_pop_density_per_km = log(characteristics$pop_density_per_km)
+  characteristics$pop_density_per_km_0_1 = characteristics$pop_density_per_km / max(characteristics$pop_density_per_km)
   return(characteristics)
 }
 
@@ -612,8 +616,43 @@ if(RUN_LQ_CHANGE) {
   lq_merged$lq_class <- paste(lq_merged$lq_class.this, "-", lq_merged$lq_class.next)
   lq_merged <- left_join(lq_merged, bivariate_color_scale_lookup,
                          by="lq_class")
+  lq_merged$age.cieling = sprintf("%02d", (lq_merged$age.this + 4))
+  lq_merged$age.floor = sprintf("%02d", lq_merged$age.this)
+  lq_merged$age.cieling.next = sprintf("%02d", (lq_merged$age.this + 9))
+  lq_merged$age.floor.next = sprintf("%02d", (lq_merged$age.this + 5))
   
-  write.csv(lq_merged, "data/analysis/svm/year_to_year_classification.csv")
+  lq_merged$age_label = paste("Age ", lq_merged$age.floor, "-", lq_merged$age.cieling, 
+                              " to ", lq_merged$age.floor.next, "-", lq_merged$age.cieling.next, sep="")
+  
+  lq_merged <- lq_merged %>%
+    mutate(age_label = 
+             factor(age_label,
+                    c(
+                      'Age 00-04 to 05-09' ,  
+                      'Age 05-09 to 10-14',
+                      'Age 10-14 to 15-19'  ,
+                      'Age 15-19 to 20-24',
+                      'Age 20-24 to 25-29',
+                      'Age 25-29 to 30-34'  , 
+                      'Age 30-34 to 35-39'  ,
+                      'Age 35-39 to 40-44' ,  
+                      'Age 40-44 to 45-49'  , 
+                      'Age 45-49 to 50-54',   
+                      'Age 50-54 to 55-59'  ,
+                      'Age 55-59 to 60-64'  , 
+                      'Age 60-64 to 65-69'  , 
+                      'Age 65-69 to 70-74' ,  
+                      'Age 70-74 to 75-79',  
+                      'Age 75-79 to 80-84' ,  
+                      'Age 80-84 to 85-89'  , 
+                      'Age 85-89 to 90-94'  ,
+                      'Age 90-94 to 95-99'  , 
+                      'Age 95-99 to 100-104'
+                    )
+             )
+    )
+  
+  write.csv(lq_merged, "data/analysis/year_to_year_classification.csv")
   # 
   # merge with spatial data
   lq_merged <- CENSUS_TRACTS %>%
@@ -648,11 +687,11 @@ plot_cohort_lq_year_to_next <- function(lq_merged, cohort, base_year) {
   
   map_title = paste(
     "Location Quotient Change for Cohort ", str_replace(cohort, "_", "-"),
-    " from ", base_year, " to ", next_year,
+    " from Age ",  base_age, "-", base_age + 4,
+    " to ", next_age, "-", next_age + 4,
     sep=""
   )
-  map_subtitle = paste("From age ", base_age, "-", base_age + 4,
-                       " to ", next_age, "-", next_age + 4, sep="")
+  map_subtitle = paste(base_year, " Census to ", next_year, " Census", sep="")
   
   lq_bivariate <- ggplot(lq) +
     geom_sf(aes(fill=lq_class_fill)) +
@@ -665,7 +704,7 @@ plot_cohort_lq_year_to_next <- function(lq_merged, cohort, base_year) {
     draw_plot(lq_bivariate, 0.05,0.05,0.95,0.95) +
     draw_plot(bivariate_legend, 0, 0, 0.4, 0.4)
   
-  fname <- paste("data/analysis/svm/classification_bivariate_maps/lq_change_",
+  fname <- paste("data/analysis/classification_bivariate_maps/lq_change_",
                  substr(cohort, 4, 12), "_from_", base_year, "_to_", next_year, ".png", sep="")
   save_plot(plot, fname)
 }
@@ -697,7 +736,7 @@ if(RUN_LQ_CHANGE_CASE_STUDIES & !TURN_OFF_PLOTS){
          title="1991, age 20-24") +
     theme_void()
   
-  save_plot(example_lq_plot, "data/analysis/svm/lq_example/lq_1967_in_1991.png")
+  save_plot(example_lq_plot, "data/analysis/lq_example/lq_1967_in_1991.png")
   
   example_lq_plot <- ggplot(example_lq) +
     geom_sf(aes(fill = value.next)) +
@@ -705,7 +744,7 @@ if(RUN_LQ_CHANGE_CASE_STUDIES & !TURN_OFF_PLOTS){
     labs(fill="Location Quotient (up to 2)",
          title="1996, age 25-29") +
     theme_void()
-  save_plot(example_lq_plot, "data/analysis/svm/lq_example/lq_1967_in_1996.png")
+  save_plot(example_lq_plot, "data/analysis/lq_example/lq_1967_in_1996.png")
   
   ## LQ Classification Plots
   example_lq_plot <- ggplot(example_lq) +
@@ -715,7 +754,7 @@ if(RUN_LQ_CHANGE_CASE_STUDIES & !TURN_OFF_PLOTS){
          title="1991, age 20-24") +
     theme_void()
   
-  save_plot(example_lq_plot, "data/analysis/svm/lq_example/lq_class_1967_in_1991.png")
+  save_plot(example_lq_plot, "data/analysis/lq_example/lq_class_1967_in_1991.png")
   
   example_lq_plot <- ggplot(example_lq) +
     geom_sf(aes(fill = as.factor(lq_class.next))) +
@@ -723,7 +762,7 @@ if(RUN_LQ_CHANGE_CASE_STUDIES & !TURN_OFF_PLOTS){
     labs(fill="Location Quotient Class",
          title="1996, age 25-29") +
     theme_void()
-  save_plot(example_lq_plot, "data/analysis/svm/lq_example/lq_class_1967_in_1996.png")
+  save_plot(example_lq_plot, "data/analysis/lq_example/lq_class_1967_in_1996.png")
   
   # values=rescale(c(0,1,2), to=c(0,1))
   
@@ -732,56 +771,8 @@ if(RUN_LQ_CHANGE_CASE_STUDIES & !TURN_OFF_PLOTS){
 
 # ---------------------------------- COHORT STUDY ------------------------------
 if(RUN_COHORT_STUDY & !TURN_OFF_PLOTS) {
-  lq_merged$age.cieling = sprintf("%02d", (lq_merged$age.this + 4))
-  lq_merged$age.floor = sprintf("%02d", lq_merged$age.this)
-  lq_merged$age.cieling.next = sprintf("%02d", (lq_merged$age.this + 9))
-  lq_merged$age.floor.next = sprintf("%02d", (lq_merged$age.this + 5))
-  
-  lq_merged$age_label = paste("Age ", lq_merged$age.floor, "-", lq_merged$age.cieling, 
-                               " to ", lq_merged$age.floor.next, "-", lq_merged$age.cieling.next, sep="")
-  
 
-
-  lq_freq <- lq_merged %>%
-    group_by(this_year, variable, age_label, lq_class, lq_class_fill) %>%
-    summarise(count=n_distinct(CTUID))
  
-  lq_freq <- lq_freq %>%
-    mutate(age_label = 
-             factor(age_label,
-                    c(
-                      'Age 00-04 to 05-09' ,  
-                      'Age 05-09 to 10-14',
-                      'Age 10-14 to 15-19'  ,
-                      'Age 15-19 to 20-24',
-                      'Age 20-24 to 25-29',
-                      'Age 25-29 to 30-34'  , 
-                      'Age 30-34 to 35-39'  ,
-                      'Age 35-39 to 40-44' ,  
-                      'Age 40-44 to 45-49'  , 
-                      'Age 45-49 to 50-54',   
-                      'Age 50-54 to 55-59'  ,
-                      'Age 55-59 to 60-64'  , 
-                      'Age 60-64 to 65-69'  , 
-                      'Age 65-69 to 70-74' ,  
-                      'Age 70-74 to 75-79',  
-                      'Age 75-79 to 80-84' ,  
-                      'Age 80-84 to 85-89'  , 
-                      'Age 85-89 to 90-94'  ,
-                      'Age 90-94 to 95-99'  , 
-                      'Age 95-99 to 100-104'
-                    )
-             )
-    )
-  ggplot(lq_freq) +
-    geom_line(aes(x=age_label,
-                  y=count,
-                  color=lq_class_fill,
-                  group=lq_class)) +
-    facet_wrap(~variable) +
-    scale_color_identity() +
-    theme_minimal()
-  
   make_focused_lq_maps <- function(focused_cohorts, group_name) {
     focused_lq <- lq_merged %>%
       filter((variable %in% focused_cohorts))
@@ -790,6 +781,7 @@ if(RUN_COHORT_STUDY & !TURN_OFF_PLOTS) {
     focused_map <- ggplot(focused_lq) +
       geom_sf(aes(fill=lq_class_fill)) +
       facet_grid(age_label~variable) +
+      labs(x="Birth-Year Cohort", y="LQ Change Between Ages") +
       scale_fill_identity() +
       theme_void()
     
@@ -805,48 +797,50 @@ if(RUN_COHORT_STUDY & !TURN_OFF_PLOTS) {
       one_page <- focused_map +
         facet_grid_paginate(age_label~variable,
                             nrow=2, ncol=4, page=i)
-      save_plot(one_page, paste("data/analysis/svm/cohorts_study/", group_name, "_map_", i, ".png", sep=""))
-    }
-    
-    # HISTOGRAM OF LQ CHANGES
-    focused_map <- ggplot(focused_lq) +
-      geom_bar(aes(x = lq_class, fill=lq_class_fill)) +
-      facet_grid(age_label~variable) +
-      scale_fill_identity() +
-      scale_x_discrete() +
-      theme_minimal() +
-      theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
-
-    # https://abraver.github.io/usefulRstuff/posts/paginate_faceted_graphs/
-    
-    paged_focused_map <- focused_map +
-      facet_grid_paginate(age_label~variable,
-                          nrow=2, ncol=3, page=1)
-    
-    plot_pages = n_pages(paged_focused_map)
-    
-    for(i in 1:plot_pages) {
-      one_page <- focused_map +
-        facet_grid_paginate(age_label~variable,
-                            nrow=2, ncol=3, page=i)
-      save_plot(one_page, paste("data/analysis/svm/cohorts_study/", group_name, "_histogram_", i, ".png", sep=""))
+      save_plot(one_page, paste("data/analysis/cohorts_study/", group_name, "_map_", i, ".png", sep=""))
     }
   }
-  childhood_cohorts =  c('1982_1986' , 'b. 1987_1991' , 'b. 1992_1996' , 'b. 1997_2001')
-  young_adulthood_cohorts = c('1962_1966' , 'b. 1967_1971' , 'b. 1972_1976' , 'b. 1977_1981')
-  middle_adulthood_cohorts = c('1942_1946' , 'b. 1947_1951' , 'b. 1952_1956' , 'b. 1957_1961')
-  later_adulthood_cohorts = c('1922_1926' , 'b. 1927_1931' , 'b. 1932_1936' , 'b. 1937_1941')
 
+  make_focused_lq_maps(group1, 'group1')
+  make_focused_lq_maps(group2, 'group2')
+  make_focused_lq_maps(group3, 'group3')
+  make_focused_lq_maps(group4, 'group4')
   
-  make_focused_lq_maps(childhood_cohorts, 'childhood')
-  make_focused_lq_maps(young_adulthood_cohorts, 'young_adulthood')
-  make_focused_lq_maps(middle_adulthood_cohorts, 'middle_adulthood')
-  make_focused_lq_maps(later_adulthood_cohorts, 'later_adulthood')
+}
+
+if(RUN_LQ_FREQ_PLOTS & !TURN_OFF_PLOTS) {
+  for(cohort in unique(lq_merged$variable)){
+    focused_lq <- lq_merged %>%
+      filter(variable == cohort)
+    
+    focused_lq <- na.omit(focused_lq)
+    
+    p <- ggplot(focused_lq) +
+      geom_bar(aes(fill=lq_class_fill, x=age_label)) +
+      facet_grid(fct_rev(lq_class.next) ~ lq_class.this,
+                 axis.labels="all") +
+      scale_fill_identity() +
+      scale_x_discrete() +
+      ylim(0, 500) +
+      labs(x=paste("Age Group (Cohort ", cohort, ")", sep=""), 
+           y="Count of Census Tracts",
+           title="Frequency of Location Quotient Change Class"
+      ) +
+      theme_minimal() +
+      theme(axis.text.x = element_text(angle=90))
+    
+    p <- grid.arrange(p,top='Base Year LQ', right='Next Year LQ')
+    
+    save_plot(p, paste("data/analysis/freq_lq_change/freq_lq_change_", cohort, ".png", sep=""))
+    
+  }
+  
 }
 
 # ------------------------------------------------------------------------------
 #                         CHARACTERISTICS VS LQ CHANGE
 # ------------------------------------------------------------------------------
+# do next!
 if(RUN_CHARACTERISTIC_CORRELATIONS){
   characteristics = read_characteristics()
   characteristics$next_year = characteristics$census_year
@@ -861,56 +855,72 @@ if(RUN_CHARACTERISTIC_CORRELATIONS){
   # https://stackoverflow.com/questions/72255044/calculating-n-quantiles-by-group-in-tidyverse
   
   characteristics_percentiles <- characteristics
-
-  characteristics_percentiles <- characteristics_percentiles %>% 
-    mutate(commute_non_auto := (ntile(commute_non_auto, 100)/100),
-           by=census_year) %>%
-    mutate(single_detached := (ntile(single_detached, 100)/100),
-           by=census_year) %>%
-    mutate(rental := (ntile(rental, 100)/100),
-           by=census_year)
-  
-  
-  # merge on next year, because that's where people move to
   lq_characteristics_merged = left_join(lq_merged,
                                         characteristics_percentiles,
                                         by=c('CTUID', 'next_year'))
-
-  diagonal_density_plot <- function(data, mapping, ...) {
-    ggplot(data = data, mapping = mapping) +
-      # choose color by counter and send bin width argument in
-      geom_density(aes(fill = lq_class_fill), ...) +
-      scale_fill_identity()
+  lq_characteristics_merged <- lq_characteristics_merged %>%
+    filter(!(next_year == 2026))
+  lq_characteristics_merged <- rename(lq_characteristics_merged, cohort = variable)
+  
+  for (age in unique(lq_characteristics_merged$age_label)) {
+    lq_characteristics <- lq_characteristics_merged %>%
+      filter((age_label==age))
+    # https://stackoverflow.com/questions/36531906/change-decrease-point-size-in-ggally-and-ggpairs
+    lq_melted = melt(lq_characteristics, id.vars=c("CTUID", "lq_class_fill", "cohort"),
+                       measure.vars=USE_CHARACTERISTICS)
+      
+    p <- ggplot(lq_melted, aes(value)) +
+      geom_density(aes(fill=lq_class_fill, 
+                       color=lq_class_fill), 
+                   alpha = 0.2,
+                   adjust=4) +
+      facet_grid(cohort~variable) +
+      labs(title=age) +
+      ylim(0,30)+
+      scale_fill_identity()+
+      scale_color_identity()+
+      theme_minimal()
+    
+    save_plot(p, 
+              paste("data/analysis/characteristics_corr/characteristics_density_", 
+                    age, ".png", sep="")
+              )
   }
   
-  specific_cohorts = c('b. 1962_1966' , 'b. 1967_1971' , 'b. 1972_1976' , 'b. 1977_1981')
-  specific_base_years = c(1991, 1996, 2001, 2006)
-  for (cohort in specific_cohorts) {
-    p <- ggplot(lq_characteristics) +
-      
-    
-    for(base_year in specific_base_years) {
-      lq_characteristics <- lq_characteristics_merged %>%
-        filter((variable==cohort) & (this_year == base_year))
-      # https://stackoverflow.com/questions/36531906/change-decrease-point-size-in-ggally-and-ggpairs
-      
-      p <- ggpairs(data=lq_characteristics,
-                   mapping=aes(colour=lq_class_fill),
-                   columns=USE_CHARACTERISTICS,
-                   upper = list(continuous = wrap("points", size=0.1)),
-                   lower = list(continuous = wrap("points", size=0.1)),
-                   diag = list(continuous = wrap(diagonal_density_plot, alpha=0.1))
-                   # diag = list(continuous = "blankDiag")
-      ) +
-        scale_colour_identity()+
-        theme_minimal()
-      
-      ggsave(paste("data/analysis/svm/cohorts_study/characteristics_", cohort, "_in_", base_year, ".png", sep=""), p)
-    
+  for (cohort in unique(lq_characteristics_merged$variable)) {
+      for(base_year in YEARS) {
+        floor_age = base_year - as.numeric(substr(cohort,9,12))
+        ceiling_age = floor_age + 4
+        title=paste("Cohort ", cohort, " (Age " , floor_age, "-", ceiling_age, 
+                    " to ", floor_age + 5, "-", ceiling_age + 5, ")", sep="")
+        
+        lq_characteristics_year <- lq_characteristics_merged %>%
+          filter((variable==cohort) & (this_year == base_year))
+        # https://stackoverflow.com/questions/36531906/change-decrease-point-size-in-ggally-and-ggpairs
+        
+        if(((length(lq_characteristics_year)) > 0) & !(year == 2021)) {
+          p <- ggpairs(data=lq_characteristics_year,
+                       mapping=aes(colour=lq_class_fill),
+                       columns=USE_CHARACTERISTICS,
+                       upper = list(continuous = wrap("points", size=0.1)),
+                       lower = list(continuous = wrap("points", size=0.1)),
+                       diag = list(continuous = "blankDiag")
+          ) +
+            scale_colour_identity()+
+            labs(title=title) +
+            theme_minimal()
+          
+          ggsave(paste("data/analysis/characteristics_corr/characteristics_corr_", 
+                       cohort, "_in_", base_year, ".png", sep=""), 
+                 p,
+                 width=9,
+                 height=6)
+          # id.vars=ignore_cols, measure.vars = age_groups
+          
+        }
       }
+    }
   }
-
-}
 
 
 # ------------------------------------------------------------------------------
