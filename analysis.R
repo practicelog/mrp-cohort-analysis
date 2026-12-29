@@ -19,6 +19,8 @@ library(ggforce)
 library(comprehenr)
 library(GGally)
 library(forcats)
+library(data.table)
+library(scales)
 # fix: replace counts with "data/output/all_adjusted_cohort_counts_ct.csv"
 # ------------------------------------------------------------------------------
 #                                   RUN OPTIONS
@@ -27,14 +29,15 @@ TURN_OFF_PLOTS = FALSE
 
 RUN_INDEX_OF_DISSIMILARITY = FALSE
 RUN_INDEX_OF_SEGREGATION = FALSE
-RUN_LQ = TRUE
-RUN_LQ_CHANGE = TRUE 
+RUN_LQ = FALSE
+RUN_LQ_CHANGE = FALSE 
 
 PLOT_LQ_CHANGE_ALL_YEARS = FALSE
-RUN_LQ_CHANGE_CASE_STUDIES = FALSE
+RUN_LQ_CHANGE_CASE_STUDIES = TRUE
 RUN_COHORT_STUDY = FALSE
-RUN_CHARACTERISTIC_CORRELATIONS = TRUE
+RUN_CHARACTERISTIC_CORRELATIONS = FALSE
 RUN_LQ_FREQ_PLOTS = FALSE
+RUN_DESCRIPTIVE_GRAPHS = TRUE
 
 # all of these require RUN_LQ_CHANGE
 if(PLOT_LQ_CHANGE_ALL_YEARS | RUN_LQ_CHANGE_CASE_STUDIES | RUN_COHORT_STUDY | RUN_CHARACTERISTIC_CORRELATIONS | RUN_LQ_FREQ_PLOTS) {
@@ -48,6 +51,9 @@ if(RUN_LQ_CHANGE) {
 }
 
 RUN_HIGHEST_LQ = FALSE # deprecated
+RUN_LQ = FALSE
+RUN_LQ_CHANGE = FALSE 
+
 
 # ------------------------------------------------------------------------------
 #                                     PARAMETERS
@@ -74,10 +80,10 @@ USE_CHARACTERISTICS = c(
   # "non_movers",
   "single_detached",
   # "non_family_hhlds",
-  "rental"
+  "rental",
   # "dwell_bedrooms_0_to_1",
   # "pop_density_per_km",
-  # "pop_density_per_km_0_1"
+  "pop_density_per_km_0_1"
   # "dwell_density_per_km"
   )
 
@@ -731,8 +737,8 @@ if(RUN_LQ_CHANGE_CASE_STUDIES & !TURN_OFF_PLOTS){
   ## LQ plots
   example_lq_plot <- ggplot(example_lq) +
     geom_sf(aes(fill = value.this)) +
-    scale_fill_viridis_c(limits = c(0, 2),) +
-    labs(fill="Location Quotient (up to 2)",
+    scale_fill_viridis_c(limits=c(0,2.75)) +
+    labs(fill="Location Quotient",
          title="1991, age 20-24") +
     theme_void()
   
@@ -740,8 +746,8 @@ if(RUN_LQ_CHANGE_CASE_STUDIES & !TURN_OFF_PLOTS){
   
   example_lq_plot <- ggplot(example_lq) +
     geom_sf(aes(fill = value.next)) +
-    scale_fill_viridis_c(limits = c(0, 2),) +
-    labs(fill="Location Quotient (up to 2)",
+    scale_fill_viridis_c(limits=c(0,2.75)) +
+    labs(fill="Location Quotient",
          title="1996, age 25-29") +
     theme_void()
   save_plot(example_lq_plot, "data/analysis/lq_example/lq_1967_in_1996.png")
@@ -846,15 +852,17 @@ if(RUN_CHARACTERISTIC_CORRELATIONS){
   characteristics$next_year = characteristics$census_year
   characteristics$CTUID = characteristics$ctuid_2021
   
-  # for (col in USE_CHARACTERISTICS) {
-  #   characteristics$col <- characteristics %>%
-  #     group_by(census_year) %>%
-  #     percent_rank(col)
-  # }
+  characteristics_percentiles <- characteristics 
+  characteristics_percentiles = characteristics_percentiles %>%
+    mutate(rental = seq.int(n())[order(rental)] / n(), .by = census_year)%>%
+    mutate(commute_non_auto = seq.int(n())[order(commute_non_auto)] / n(), .by = census_year)%>%
+    mutate(single_detached = seq.int(n())[order(single_detached)] / n(), .by = census_year)%>%
+    mutate(pop_density_per_km_0_1 = seq.int(n())[order(pop_density_per_km_0_1)] / n(), .by = census_year)
+
+
   
   # https://stackoverflow.com/questions/72255044/calculating-n-quantiles-by-group-in-tidyverse
-  
-  characteristics_percentiles <- characteristics
+
   lq_characteristics_merged = left_join(lq_merged,
                                         characteristics_percentiles,
                                         by=c('CTUID', 'next_year'))
@@ -870,14 +878,11 @@ if(RUN_CHARACTERISTIC_CORRELATIONS){
                        measure.vars=USE_CHARACTERISTICS)
       
     p <- ggplot(lq_melted, aes(value)) +
-      geom_density(aes(fill=lq_class_fill, 
-                       color=lq_class_fill), 
-                   alpha = 0.2,
-                   adjust=4) +
+      geom_density(aes(color=lq_class_fill), 
+                   alpha = 0.2) +
       facet_grid(cohort~variable) +
       labs(title=age) +
-      ylim(0,30)+
-      scale_fill_identity()+
+      ylim(0, 4) +
       scale_color_identity()+
       theme_minimal()
     
@@ -886,6 +891,26 @@ if(RUN_CHARACTERISTIC_CORRELATIONS){
                     age, ".png", sep="")
               )
   }
+  
+  focused_lq_characteristics <- lq_characteristics_merged %>%
+    filter((cohort=='b. 1972_1976'))
+
+  lq_melted = melt(focused_lq_characteristics, id.vars=c("CTUID", "lq_class_fill", "age_label"),
+                   measure.vars=USE_CHARACTERISTICS)
+  
+  p <- ggplot(lq_melted, aes(value)) +
+    geom_density(aes(color=lq_class_fill), 
+                 alpha = 0.2) +
+    facet_grid(age_label~variable) +
+    labs(title="Census Tract Characteristic Frequency for Cohort b. 1972_1976 LQ Change Classses") +
+    ylim(0, 5) +
+    theme(strip.text.y.right = element_text(angle=90)) +
+    scale_color_identity()+
+    theme_minimal()
+  
+  save_plot(p, 
+            paste("data/analysis/characteristics_corr/characteristics_density_1972_1976", ".png", sep="")
+  )
   
   for (cohort in unique(lq_characteristics_merged$variable)) {
       for(base_year in YEARS) {
@@ -919,60 +944,117 @@ if(RUN_CHARACTERISTIC_CORRELATIONS){
           
         }
       }
-    }
+  }
+  
+  characteristics = read_characteristics()
+  
+  for (year in YEARS) {
+    year_characteristics = characteristics %>% filter(census_year==year)
+    p <- ggpairs(data=year_characteristics,
+                 columns=USE_CHARACTERISTICS) +
+      theme_minimal()
+    
+    ggsave(paste("data/analysis/characteristics_corr/characteristics_corr_", year, ".png", sep=""), 
+           p,
+           width=9,
+           height=6)  
+  }
+}
+# ------------------------------------------------------------------------------
+#                         DESCRIPTIVE GRAPHS
+# ------------------------------------------------------------------------------
+if(RUN_DESCRIPTIVE_GRAPHS) {
+  map_boundaries <- function(sf, geo_name, geo_col) {
+    geo_map <- ggplot(sf) +
+      geom_sf(aes_string(fill=geo_col), linewidth = 1, alpha=0) +
+      geom_label_repel(
+        data = sf,
+        aes_string(label = geo_col, geometry = 'geom'),
+        stat = "sf_coordinates", seed = 4321,
+        size = 2
+      ) +
+      theme_minimal() +
+      theme(axis.text.x = element_blank())
+    geo_map_fname = paste('./data/output/', geo_name, '_boundary_map_2021.png',sep="")  
+    save_plot(geo_map, geo_map_fname)
+  }
+  
+  
+  # Census Divisions Map
+  
+  census_divisions = read_sf("data/boundaries/cd.gpkg")
+  
+  geo_map <- ggplot(census_divisions) +
+    geom_sf(aes(fill=factor(CDNAME)), color="white", linewidth=1) +
+    labs(fill="Census Division") +
+    theme_void()
+  geo_map_fname = paste('./data/output/census_division_boundary_map_2021.png',sep="")  
+  save_plot(geo_map, geo_map_fname)
+  
+  # Population Density Map
+  counts_list = list()
+  n_years = length(YEARS)
+  for(i in 1:n_years) {
+    year = YEARS[[i]]
+    counts = read_counts(year)[c('ctuid_2021', 'pop_total')]
+    counts$year = year
+    counts_list[[i]] <- counts
   }
 
+  all_years_df <- rbindlist(counts_list)
+  all_years_df <- rename(all_years_df, CTUID = ctuid_2021)
+  
+  all_years_sf <- full_join(CENSUS_TRACTS, all_years_df)
+  all_years_sf$pop_density <- all_years_sf$pop_total / all_years_sf$LANDAREA
+  all_years_sf$pop_density <- all_years_sf$pop_density %>%
+    replace(is.na(.), 0)
+  all_years_sf <- all_years_sf %>%
+    drop_na()
 
-# ------------------------------------------------------------------------------
-#                   HIGHEST-LQ AGE GROUP IN EACH CENSUS TRACT
-# ------------------------------------------------------------------------------
-# ## Highest LQ Age Group
-# calculate_highest_lq_age_group <- function(counts, suffix, ignore_cols= IGNORE_COLS) {
-#   age_groups <- counts[,!names(counts) %in% ignore_cols]
-#   
-#   # Location quotient = (group in ct / ct) / (group in cma / cma)
-#   for (cohort in age_groups) {
-#     age_groups[[cohort]] = ((counts[[cohort]] / counts[['pop_total']]) / (sum(counts[[cohort]]) / sum(counts[['pop_total']])))
-#   }
-#   write.csv(age_groups, paste("./data/analysis/location_quotient_", suffix, "/location_quotients_", year, ".csv", sep=""))
-#   
-#   counts$highest_lq_age_group <- colnames(age_groups)[max.col(age_groups,ties.method="first")]
-#   return(counts[,names(counts) %in% c('ctuid_2021', 'highest_lq_age_group')])
-# }
-# 
-# run_highest_lq_analysis_year <- function(counts, suffix) {
-#   age_groups <- counts[,!names(counts) %in% ignore_cols]
-#   highest_lq_age_group <- calculate_highest_lq_age_group(counts, suffix)
-#   highest_lq_age_group <- CENSUS_TRACTS %>%
-#     right_join(highest_lq_age_group,
-#                by=c('CTUID' = 'ctuid_2021'))
-#   if(!TURN_OFF_PLOTS) {
-#     p <- ggplot(highest_lq_age_group) + 
-#       geom_point(aes(x = X,
-#                      y = Y,
-#                      colour=highest_lq_age_group),
-#                  size=0.1) +
-#       coord_fixed(ratio=1) +
-#       theme_void() +
-#       theme(axis.text.x = element_blank(),
-#             axis.text.y = element_blank())
-#     map_fname = paste('./data/analysis/location_quotient_', suffix, '/census_tract_highest_lq_age_group_points', year, ".png", sep="")
-#     save_plot(p, map_fname)
-#     
-#     p <- ggplot(highest_lq_age_group) + 
-#       geom_sf(aes(fill=highest_lq_age_group),linetype=0) +
-#       # coord_fixed(ratio=1) +
-#       theme_void() +
-#       theme(axis.text.x = element_blank(),
-#             axis.text.y = element_blank())
-#     map_fname = paste('./data/analysis/location_quotient_', suffix, '/census_tract_highest_lq_age_group_polygons', year, ".png", sep="")
-#     save_plot(p, map_fname)
-#   }
-#   return(highest_lq_age_group)
-# }
-# 
-# if (RUN_HIGHEST_LQ) {
-#   for (year in YEARS) {
-#     analysis <- run_generic_analysis(run_highest_lq_analysis_year, NA, NA)
-#   }
-# }
+  census_divisions = read_sf("data/boundaries/cd.gpkg")
+  pop_density_map <- ggplot(all_years_sf) +
+    geom_sf(aes(fill=pop_density),
+            color=NA) +
+    facet_wrap(~year) +
+    theme_void() +
+    scale_fill_viridis(name = "pop_density", 
+                       transform = 'log10',
+                       labels=label_comma(),
+                       option="magma") +
+    labs(fill="Population per Square Kilometre") +
+    geom_sf(data=census_divisions,
+            linewidth=0.5,
+            fill=NA,
+            color="black") +
+    geom_sf_text(data=census_divisions,
+                 aes(label=CDNAME),
+                 size=2,
+                 color='cyan')
+
+  save_plot(pop_density_map, 
+            paste('data/analysis/pop_density_map.png', sep=""))
+  
+  cd_lookup = read.csv('data/output/statistics/census_division/census_tract_census_division_lookup_table.csv',
+                                colClasses=c("ctuid_2021" = "character"))
+  cd_lookup <- rename(cd_lookup, CTUID = ctuid_2021)
+  cd_lookup <- rename(cd_lookup, `Census Division` = geo_title )
+  all_years_sf_ct_cd <- left_join(all_years_sf, cd_lookup)
+  all_years_sf_ct_cd$pop_density_log10 <- log10(all_years_sf_ct_cd$pop_density)
+  pop_density_hist <- ggplot(all_years_sf_ct_cd) +
+    geom_histogram(aes(x=pop_density_log10)) +
+    facet_grid(`Census Division` ~ year, 
+               scales = "free_y",
+               margins=c('Census Division')) +
+    theme_minimal() +
+    theme(axis.text.x = element_text(size=5)) +
+    labs(x="log10(Population per Square Kilometre)",
+         y="Count of Census Tracts")
+  save_plot(pop_density_hist, 
+            paste('data/analysis/pop_density_histogram.png', sep=""))
+  
+  census_divisions <- census_divisions %>%
+    st_cast('MULTIPOLYGON')
+  write_sf(census_divisions, 'data/boundaries/cd_fixed.gpkg')
+
+}
+
